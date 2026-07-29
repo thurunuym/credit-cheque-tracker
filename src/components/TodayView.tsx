@@ -179,17 +179,20 @@ export default function TodayView({
           </div>
 
           <form onSubmit={handleChequeSubmit} className="mt-4 space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-xs font-medium text-gray-700">Shop / Customer</label>
-                <ShopAutocomplete
-                  value={chequeForm.shop}
-                  onChange={val => setChequeForm(prev => ({ ...prev, shop: val }))}
-                  placeholder="Type or select shop..."
-                  className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-2xs focus:border-teal-500 focus:ring-1 focus:ring-teal-500 focus:outline-none"
-                />
-              </div>
+            {/* Row 1: Received Date — full width, most important context first */}
+            <div>
+              <label className="block text-xs font-medium text-gray-700">Received Date</label>
+              <input
+                type="date"
+                required
+                value={chequeForm.receivedDate}
+                onChange={e => setChequeForm(prev => ({ ...prev, receivedDate: e.target.value }))}
+                className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-2xs focus:border-teal-500 focus:ring-1 focus:ring-teal-500 focus:outline-none"
+              />
+            </div>
 
+            {/* Row 2: Bank + Cheque Number */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-medium text-gray-700">Bank <span className="text-red-500">*</span></label>
                 <BankAutocomplete
@@ -200,9 +203,7 @@ export default function TodayView({
                   className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-2xs focus:border-teal-500 focus:ring-1 focus:ring-teal-500 focus:outline-none"
                 />
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-medium text-gray-700">Cheque Number <span className="text-red-500">*</span></label>
                 <input
@@ -212,6 +213,20 @@ export default function TodayView({
                   value={chequeForm.chequeNumber}
                   onChange={e => setChequeForm(prev => ({ ...prev, chequeNumber: e.target.value }))}
                   className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-2xs focus:border-teal-500 focus:ring-1 focus:ring-teal-500 focus:outline-none font-mono"
+                />
+              </div>
+            </div>
+
+            {/* Row 3: Due Date + Amount */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-medium text-gray-700">Due Date (Bankable Date)</label>
+                <input
+                  type="date"
+                  required
+                  value={chequeForm.dueDate}
+                  onChange={e => setChequeForm(prev => ({ ...prev, dueDate: e.target.value }))}
+                  className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-2xs focus:border-teal-500 focus:ring-1 focus:ring-teal-500 focus:outline-none"
                 />
               </div>
 
@@ -229,39 +244,28 @@ export default function TodayView({
               </div>
             </div>
 
+            {/* Row 4: Shop / Customer + Remarks */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-medium text-gray-700">Received Date</label>
-                <input
-                  type="date"
-                  required
-                  value={chequeForm.receivedDate}
-                  onChange={e => setChequeForm(prev => ({ ...prev, receivedDate: e.target.value }))}
+                <label className="block text-xs font-medium text-gray-700">Shop / Customer</label>
+                <ShopAutocomplete
+                  value={chequeForm.shop}
+                  onChange={val => setChequeForm(prev => ({ ...prev, shop: val }))}
+                  placeholder="Type or select shop..."
                   className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-2xs focus:border-teal-500 focus:ring-1 focus:ring-teal-500 focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-gray-700">Due Date (Bankable Date)</label>
-                <input
-                  type="date"
-                  required
-                  value={chequeForm.dueDate}
-                  onChange={e => setChequeForm(prev => ({ ...prev, dueDate: e.target.value }))}
+                <label className="block text-xs font-medium text-gray-700">Remarks (Optional)</label>
+                <textarea
+                  rows={1}
+                  placeholder="Any special terms or notes..."
+                  value={chequeForm.remarks}
+                  onChange={e => setChequeForm(prev => ({ ...prev, remarks: e.target.value }))}
                   className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-2xs focus:border-teal-500 focus:ring-1 focus:ring-teal-500 focus:outline-none"
                 />
               </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-gray-700">Remarks (Optional)</label>
-              <textarea
-                rows={1}
-                placeholder="Any special terms or notes..."
-                value={chequeForm.remarks}
-                onChange={e => setChequeForm(prev => ({ ...prev, remarks: e.target.value }))}
-                className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-2xs focus:border-teal-500 focus:ring-1 focus:ring-teal-500 focus:outline-none"
-              />
             </div>
 
             <div className="flex items-center justify-between pt-2">
