@@ -233,11 +233,10 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
         <button
           id="tab-calendar-view"
           onClick={() => setActiveTab('calendar')}
-          className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
-            activeTab === 'calendar'
-              ? 'bg-white text-teal-700 shadow-sm border border-gray-200'
-              : 'text-gray-500 hover:text-gray-700'
-          }`}
+          className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-all cursor-pointer ${activeTab === 'calendar'
+            ? 'bg-white text-teal-700 shadow-sm border border-gray-200'
+            : 'text-gray-500 hover:text-gray-700'
+            }`}
         >
           <Calendar className="h-4 w-4" />
           Calendar View
@@ -245,11 +244,10 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
         <button
           id="tab-see-all"
           onClick={() => { setActiveTab('seeAll'); setCurrentPage(1); }}
-          className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
-            activeTab === 'seeAll'
-              ? 'bg-white text-teal-700 shadow-sm border border-gray-200'
-              : 'text-gray-500 hover:text-gray-700'
-          }`}
+          className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-all cursor-pointer ${activeTab === 'seeAll'
+            ? 'bg-white text-teal-700 shadow-sm border border-gray-200'
+            : 'text-gray-500 hover:text-gray-700'
+            }`}
         >
           <List className="h-4 w-4" />
           See All
@@ -262,41 +260,47 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
       {/* ══════════════════════════════════════════════════════════════════ */}
       {activeTab === 'calendar' && (
         <div className="space-y-4">
-          <div className="rounded-xl border border-gray-200 bg-white shadow-xs overflow-hidden">
+          <div className="rounded-xl border-2 border-gray-300 bg-white shadow-sm overflow-hidden">
 
             {/* Calendar header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/60">
+            <div className="flex items-center justify-between px-6 py-4 border-b-2 border-gray-300 bg-gray-100/80">
               <button
                 onClick={prevMonth}
-                className="p-1.5 rounded-lg hover:bg-gray-200 text-gray-500 hover:text-gray-800 transition-colors cursor-pointer"
+                className="p-2 rounded-lg bg-white border border-gray-300 hover:bg-gray-100 text-gray-700 hover:text-gray-900 transition-colors shadow-2xs cursor-pointer"
+                title="Previous Month"
               >
                 <ChevronLeft className="h-5 w-5" />
               </button>
-              <h3 className="text-base font-bold text-gray-900">
+              <h3 className="text-lg font-extrabold text-gray-900">
                 {MONTH_NAMES[calMonth]} {calYear}
               </h3>
               <button
                 onClick={nextMonth}
-                className="p-1.5 rounded-lg hover:bg-gray-200 text-gray-500 hover:text-gray-800 transition-colors cursor-pointer"
+                className="p-2 rounded-lg bg-white border border-gray-300 hover:bg-gray-100 text-gray-700 hover:text-gray-900 transition-colors shadow-2xs cursor-pointer"
+                title="Next Month"
               >
                 <ChevronRight className="h-5 w-5" />
               </button>
             </div>
 
             {/* Day labels */}
-            <div className="grid grid-cols-7 border-b border-gray-100 bg-gray-50/40">
-              {DAY_LABELS.map(d => (
-                <div key={d} className="py-2 text-center text-2xs font-bold text-gray-400 uppercase tracking-wider">
+            <div className="grid grid-cols-7 border-b-2 border-gray-300 bg-gray-100">
+              {DAY_LABELS.map((d, idx) => (
+                <div
+                  key={d}
+                  className={`py-2.5 text-center text-xs font-extrabold uppercase tracking-wider border-r border-gray-300 last:border-r-0 ${idx === 0 ? 'text-red-600' : 'text-gray-700'
+                    }`}
+                >
                   {d}
                 </div>
               ))}
             </div>
 
             {/* Calendar grid */}
-            <div className="grid grid-cols-7 border-gray-100">
+            <div className="grid grid-cols-7">
               {/* Empty leading cells */}
               {Array.from({ length: calFirstDay }).map((_, i) => (
-                <div key={`empty-${i}`} className="border-r border-b border-gray-100 min-h-[80px] bg-gray-50/20" />
+                <div key={`empty-${i}`} className="border-r border-b border-gray-300 min-h-[85px] bg-gray-100/50" />
               ))}
 
               {/* Day cells */}
@@ -311,51 +315,44 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
                 const hasReceived = receivedCheques.length > 0;
                 const colIndex = (calFirstDay + idx) % 7; // 0=Sun, 6=Sat
                 const isSunday = colIndex === 0;
-                const isSaturday = colIndex === 6;
 
                 return (
                   <button
                     key={dateStr}
                     onClick={() => setSelectedDay(isSelected ? null : dateStr)}
-                    className={`relative border-r border-b border-gray-100 min-h-[80px] p-2 text-left transition-all cursor-pointer group ${
-                      isSelected
-                        ? 'bg-teal-50 border-teal-200 shadow-inner'
-                        : isToday
-                        ? 'bg-teal-25/30'
+                    className={`relative border-r border-b border-gray-300 min-h-[85px] p-2 text-left transition-all cursor-pointer group ${isSelected
+                      ? 'bg-teal-50 ring-2 ring-inset ring-teal-500 z-10'
+                      : isToday
+                        ? 'bg-teal-50/60'
                         : isSunday
-                        ? 'bg-red-25/20'
-                        : 'hover:bg-gray-50/80'
-                    }`}
+                          ? 'bg-red-50/30'
+                          : 'hover:bg-gray-100/70'
+                      }`}
                   >
                     {/* Day number */}
-                    <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${
-                      isToday
-                        ? 'bg-teal-600 text-white'
-                        : isSelected
-                        ? 'bg-teal-200 text-teal-900'
+                    <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-extrabold ${isToday
+                      ? 'bg-teal-600 text-white shadow-2xs'
+                      : isSelected
+                        ? 'bg-teal-700 text-white shadow-2xs'
                         : isSunday
-                        ? 'text-red-400'
-                        : 'text-gray-700'
-                    }`}>
+                          ? 'text-red-600 font-extrabold'
+                          : 'text-gray-900'
+                      }`}>
                       {day}
                     </span>
 
                     {/* Indicators */}
-                    <div className="mt-1.5 space-y-0.5">
-                      {hasDue && (
-                        <div className="flex items-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 flex-shrink-0" />
-                          <span className="text-3xs font-semibold text-amber-700 leading-none">
-                            {dueCheques.length} due
-                          </span>
+                    <div className="mt-1.5 space-y-1">
+                      {hasReceived && (
+                        <div className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-teal-100/90 border border-teal-400 text-teal-900 text-3xs font-bold w-full truncate shadow-2xs">
+                          <span className="w-1.5 h-1.5 rounded-full bg-teal-600 flex-shrink-0" />
+                          <span className="truncate">{receivedCheques.length} received</span>
                         </div>
                       )}
-                      {hasReceived && (
-                        <div className="flex items-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-teal-500 flex-shrink-0" />
-                          <span className="text-3xs font-semibold text-teal-700 leading-none">
-                            {receivedCheques.length} rcvd
-                          </span>
+                      {hasDue && (
+                        <div className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-amber-100/90 border border-amber-400 text-amber-900 text-3xs font-bold w-full truncate shadow-2xs">
+                          <span className="w-1.5 h-1.5 rounded-full bg-amber-600 flex-shrink-0" />
+                          <span className="truncate">{dueCheques.length} due</span>
                         </div>
                       )}
                     </div>
@@ -365,18 +362,14 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
             </div>
 
             {/* Legend */}
-            <div className="flex items-center gap-4 px-6 py-3 border-t border-gray-100 bg-gray-50/40">
-              <div className="flex items-center gap-1.5 text-2xs text-gray-500">
-                <span className="w-2 h-2 rounded-full bg-amber-500" />
-                Due on this date
+            <div className="flex items-center gap-6 px-6 py-3.5 border-t-2 border-gray-300 bg-gray-100/80 text-xs font-semibold text-gray-700">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-500 border border-amber-600" />
+                <span>Due on date</span>
               </div>
-              <div className="flex items-center gap-1.5 text-2xs text-gray-500">
-                <span className="w-2 h-2 rounded-full bg-teal-500" />
-                Received on this date
-              </div>
-              <div className="flex items-center gap-1.5 text-2xs text-gray-500">
-                <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-teal-600 text-white text-3xs font-bold">•</span>
-                Today
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-teal-500 border border-teal-600" />
+                <span>Received on date</span>
               </div>
             </div>
           </div>
@@ -387,42 +380,43 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
             const receivedCheques = chequesByReceivedDate[selectedDay] || [];
             const hasBoth = dueCheques.length > 0 && receivedCheques.length > 0;
             return (
-              <div className="rounded-xl border border-teal-200 bg-white shadow-xs overflow-hidden">
-                <div className="flex items-center justify-between px-5 py-3.5 bg-teal-50/60 border-b border-teal-100">
-                  <h4 className="text-sm font-bold text-teal-900">
+              <div className="rounded-xl border-2 border-teal-500 bg-white shadow-md overflow-hidden animate-fade-in">
+                <div className="flex items-center justify-between px-5 py-3.5 bg-teal-100/80 border-b-2 border-teal-300">
+                  <h4 className="text-sm font-extrabold text-teal-950">
                     {formatFriendlyDate(selectedDay)}
                   </h4>
                   <button
                     onClick={() => setSelectedDay(null)}
-                    className="p-1 rounded-md hover:bg-teal-100 text-teal-500 cursor-pointer"
+                    className="p-1 rounded-md hover:bg-teal-200 text-teal-800 transition-colors cursor-pointer"
+                    title="Close"
                   >
                     <X className="h-4 w-4" />
                   </button>
                 </div>
 
-                <div className={`grid ${hasBoth ? 'md:grid-cols-2' : 'grid-cols-1'} divide-y md:divide-y-0 md:divide-x divide-gray-100`}>
+                <div className={`grid ${hasBoth ? 'md:grid-cols-2' : 'grid-cols-1'} divide-y md:divide-y-0 md:divide-x divide-gray-300`}>
 
                   {/* Due on this date */}
                   {dueCheques.length > 0 && (
                     <div className="p-4 space-y-3">
                       <div className="flex items-center justify-between">
-                        <h5 className="text-2xs font-bold text-amber-700 uppercase tracking-wider flex items-center gap-1.5">
+                        <h5 className="text-2xs font-extrabold text-amber-800 uppercase tracking-wider flex items-center gap-1.5">
                           <span className="w-2 h-2 rounded-full bg-amber-500" />
                           Due Cheques ({dueCheques.length})
                         </h5>
-                        <span className="text-2xs font-mono font-bold text-amber-800">
+                        <span className="text-2xs font-mono font-extrabold text-amber-900">
                           {formatLKR(dueCheques.reduce((s, c) => s + c.amount, 0))}
                         </span>
                       </div>
                       <div className="space-y-2">
                         {dueCheques.map(c => (
-                          <div key={c.id} className="flex items-start justify-between p-2.5 rounded-lg border border-gray-150 bg-gray-50/50 gap-3">
+                          <div key={c.id} className="flex items-start justify-between p-2.5 rounded-lg border border-gray-300 bg-gray-50/80 gap-3 hover:border-gray-400 transition-colors">
                             <div className="min-w-0">
-                              <p className="text-xs font-semibold text-gray-900 truncate">{c.shop || 'Unknown Shop'}</p>
-                              <p className="text-3xs text-gray-500 font-mono">{c.bank} · #{c.chequeNumber}</p>
+                              <p className="text-xs font-bold text-gray-900 truncate">{c.shop || 'Unknown Shop'}</p>
+                              <p className="text-3xs text-gray-600 font-mono">{c.bank} · #{c.chequeNumber}</p>
                             </div>
                             <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
-                              <span className="text-xs font-bold font-mono text-gray-900">{formatLKR(c.amount)}</span>
+                              <span className="text-xs font-bold font-mono text-gray-950">{formatLKR(c.amount)}</span>
                               <span className={`inline-flex items-center rounded px-1.5 py-0.25 text-3xs font-semibold border ${STATUS_BADGE[c.status]}`}>
                                 {c.status}
                               </span>
@@ -437,24 +431,24 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
                   {receivedCheques.length > 0 && (
                     <div className="p-4 space-y-3">
                       <div className="flex items-center justify-between">
-                        <h5 className="text-2xs font-bold text-teal-700 uppercase tracking-wider flex items-center gap-1.5">
+                        <h5 className="text-2xs font-extrabold text-teal-800 uppercase tracking-wider flex items-center gap-1.5">
                           <span className="w-2 h-2 rounded-full bg-teal-500" />
                           Received Cheques ({receivedCheques.length})
                         </h5>
-                        <span className="text-2xs font-mono font-bold text-teal-800">
+                        <span className="text-2xs font-mono font-extrabold text-teal-900">
                           {formatLKR(receivedCheques.reduce((s, c) => s + c.amount, 0))}
                         </span>
                       </div>
                       <div className="space-y-2">
                         {receivedCheques.map(c => (
-                          <div key={c.id} className="flex items-start justify-between p-2.5 rounded-lg border border-gray-150 bg-gray-50/50 gap-3">
+                          <div key={c.id} className="flex items-start justify-between p-2.5 rounded-lg border border-gray-300 bg-gray-50/80 gap-3 hover:border-gray-400 transition-colors">
                             <div className="min-w-0">
-                              <p className="text-xs font-semibold text-gray-900 truncate">{c.shop || 'Unknown Shop'}</p>
-                              <p className="text-3xs text-gray-500 font-mono">{c.bank} · #{c.chequeNumber}</p>
-                              <p className="text-3xs text-teal-600 font-medium mt-0.5">Due: {formatFriendlyDate(c.dueDate)}</p>
+                              <p className="text-xs font-bold text-gray-900 truncate">{c.shop || 'Unknown Shop'}</p>
+                              <p className="text-3xs text-gray-600 font-mono">{c.bank} · #{c.chequeNumber}</p>
+                              <p className="text-3xs text-teal-700 font-bold mt-0.5">Due: {formatFriendlyDate(c.dueDate)}</p>
                             </div>
                             <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
-                              <span className="text-xs font-bold font-mono text-gray-900">{formatLKR(c.amount)}</span>
+                              <span className="text-xs font-bold font-mono text-gray-950">{formatLKR(c.amount)}</span>
                               <span className={`inline-flex items-center rounded px-1.5 py-0.25 text-3xs font-semibold border ${STATUS_BADGE[c.status]}`}>
                                 {c.status}
                               </span>
@@ -467,7 +461,7 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
 
                   {/* No cheques on this day */}
                   {dueCheques.length === 0 && receivedCheques.length === 0 && (
-                    <div className="p-8 text-center text-sm text-gray-400">
+                    <div className="p-8 text-center text-sm font-medium text-gray-500">
                       No cheques on this date.
                     </div>
                   )}
@@ -520,7 +514,7 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
                 const groupTotal = group.cheques.reduce((s, c) => s + c.amount, 0);
 
                 return (
-                  <div key={dateKey} className="rounded-xl border border-gray-200 bg-white shadow-xs overflow-hidden">
+                  <div key={dateKey} className="rounded-xl border border-gray-600 bg-white shadow-xs overflow-hidden">
 
                     {/* Date group header with bulk actions */}
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-5 py-3 bg-gray-50 border-b border-gray-150">
@@ -528,9 +522,9 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
                         <Calendar className="h-4 w-4 text-gray-400 flex-shrink-0" />
                         <div>
                           <span className="text-sm font-bold text-gray-800">
-                            {dateKey === 'Unknown Date' ? 'Unknown Received Date' : formatFriendlyDate(dateKey)}
+                            {dateKey === 'Unknown Date' ? 'Unknown Received Date' : formatFriendlyDate(dateKey) + '  · '}
                           </span>
-                          <span className="ml-2 text-2xs text-gray-400 font-mono">
+                          <span className="ml-2 text-2xs text-gray-800 font-mono">
                             {group.cheques.length} cheque{group.cheques.length !== 1 ? 's' : ''} · {formatLKR(groupTotal)}
                           </span>
                         </div>
@@ -538,12 +532,12 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
 
                       {/* Bulk status buttons for this date */}
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-2xs text-gray-400 font-medium">Bulk mark:</span>
+                        <span className="text-2xs text-gray-400 font-medium"> Mark:</span>
                         <button
                           onClick={() => handleBulkStatus(dateKey, 'BANKED', groupIds)}
                           disabled={isLoading}
                           title="Mark all as Banked"
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-green-50 border border-green-200 text-green-700 text-2xs font-semibold hover:bg-green-100 disabled:opacity-50 cursor-pointer transition-colors"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-green-50 border border-green-200 text-green-700 text-xs font-semibold hover:bg-green-100 disabled:opacity-50 cursor-pointer transition-colors"
                         >
                           <CheckCheck className="h-3 w-3" />
                           All Banked
@@ -552,20 +546,12 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
                           onClick={() => handleBulkStatus(dateKey, 'PENDING', groupIds)}
                           disabled={isLoading}
                           title="Reset all to Pending"
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-amber-50 border border-amber-200 text-amber-700 text-2xs font-semibold hover:bg-amber-100 disabled:opacity-50 cursor-pointer transition-colors"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold hover:bg-amber-100 disabled:opacity-50 cursor-pointer transition-colors"
                         >
                           <RotateCcw className="h-3 w-3" />
                           All Pending
                         </button>
-                        <button
-                          onClick={() => handleBulkStatus(dateKey, 'REJECTED', groupIds)}
-                          disabled={isLoading}
-                          title="Mark all as Rejected"
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-red-50 border border-red-200 text-red-700 text-2xs font-semibold hover:bg-red-100 disabled:opacity-50 cursor-pointer transition-colors"
-                        >
-                          <X className="h-3 w-3" />
-                          All Rejected
-                        </button>
+
                         {isLoading && (
                           <span className="text-2xs text-gray-400 italic">Updating…</span>
                         )}
@@ -587,18 +573,18 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
                             <th className="py-2.5 px-4 text-right">Actions</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-100 text-xs text-gray-700">
+                        <tbody className="divide-y divide-gray-100 text-2xs text-gray-700">
                           {group.cheques.map(cheque => (
                             <tr key={cheque.id} className="hover:bg-gray-50/50 transition-colors">
                               <td className="py-3 px-4 font-semibold text-gray-900">
                                 {cheque.shop || <span className="italic text-gray-400">Not set</span>}
                               </td>
                               <td className="py-3 px-4 text-gray-700">{cheque.bank}</td>
-                              <td className="py-3 px-4 font-mono font-semibold text-gray-600">#{cheque.chequeNumber}</td>
+                              <td className="py-3 px-4 font-mono font-semibold text-gray-600">{cheque.chequeNumber}</td>
                               <td className="py-3 px-4 text-right font-mono font-bold text-gray-950">{formatLKR(cheque.amount)}</td>
                               <td className="py-3 px-4 font-mono font-semibold text-teal-700">{formatDate(cheque.dueDate)}</td>
                               <td className="py-3 px-4 text-center">
-                                <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-3xs font-semibold border ${STATUS_BADGE[cheque.status]}`}>
+                                <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold border ${STATUS_BADGE[cheque.status]}`}>
                                   {cheque.status}
                                 </span>
                               </td>
@@ -741,11 +727,10 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
                   <button
                     key={pg}
                     onClick={() => setCurrentPage(pg)}
-                    className={`min-w-[2rem] h-8 rounded-lg text-sm font-semibold border transition-colors cursor-pointer ${
-                      pg === safePage
-                        ? 'bg-teal-600 text-white border-teal-600'
-                        : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
-                    }`}
+                    className={`min-w-[2rem] h-8 rounded-lg text-sm font-semibold border transition-colors cursor-pointer ${pg === safePage
+                      ? 'bg-teal-600 text-white border-teal-600'
+                      : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
+                      }`}
                   >
                     {pg}
                   </button>
