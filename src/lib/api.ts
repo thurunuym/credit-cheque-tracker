@@ -100,7 +100,7 @@ export function formatLKR(amount: number): string {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
-  return `Rs. ${formatted}`;
+  return `${formatted}`;
 }
 
 // Helper: Format ISO date string to YYYY-MM-DD

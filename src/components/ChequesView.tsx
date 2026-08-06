@@ -463,7 +463,7 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
             <div className="grid grid-cols-7">
               {/* Empty leading cells */}
               {Array.from({ length: calFirstDay }).map((_, i) => (
-                <div key={`empty-${i}`} className="border-r border-b border-gray-300 min-h-[85px] bg-gray-100/50" />
+                <div key={`empty-${i}`} className="border-r border-b border-gray-300 min-h-[72px] sm:min-h-[85px] bg-gray-100/50" />
               ))}
 
               {/* Day cells */}
@@ -483,7 +483,7 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
                   <button
                     key={dateStr}
                     onClick={() => setSelectedDay(isSelected ? null : dateStr)}
-                    className={`relative border-r border-b border-gray-300 min-h-[85px] p-2 text-left transition-all cursor-pointer group ${isSelected
+                    className={`relative border-r border-b border-gray-300 min-h-[72px] sm:min-h-[85px] p-1 sm:p-2 text-left transition-all cursor-pointer group ${isSelected
                       ? 'bg-teal-50 ring-2 ring-inset ring-teal-500 z-10'
                       : isToday
                         ? 'bg-teal-50/60'
@@ -493,7 +493,7 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
                       }`}
                   >
                     {/* Day number */}
-                    <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-extrabold ${isToday
+                    <span className={`inline-flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 rounded-full text-xs font-extrabold ${isToday
                       ? 'bg-teal-600 text-white shadow-2xs'
                       : isSelected
                         ? 'bg-teal-700 text-white shadow-2xs'
@@ -504,19 +504,33 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
                       {day}
                     </span>
 
-                    {/* Indicators */}
-                    <div className="mt-1.5 space-y-1">
+                    {/* Indicators — desktop: full label, mobile: colored box badge with R/D letter + count */}
+                    <div className="mt-1 space-y-1">
                       {hasReceived && (
-                        <div className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-teal-100/90 border border-teal-400 text-teal-900 text-3xs font-bold w-full truncate shadow-2xs">
-                          <span className="w-1.5 h-1.5 rounded-full bg-teal-600 flex-shrink-0" />
-                          <span className="truncate">{receivedCheques.length} received</span>
-                        </div>
+                        <>
+                          {/* Mobile compact box badge */}
+                          <div className="inline-flex items-center px-1 py-0.5 rounded bg-teal-100 border border-teal-400 text-teal-950 text-3xs font-black shadow-2xs sm:hidden">
+                            R: {receivedCheques.length}
+                          </div>
+                          {/* Desktop full */}
+                          <div className="hidden sm:inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-teal-100/90 border border-teal-400 text-teal-900 text-3xs font-bold w-full shadow-2xs">
+                            <span className="w-1.5 h-1.5 rounded-full bg-teal-600 flex-shrink-0" />
+                            <span className="truncate">{receivedCheques.length} received</span>
+                          </div>
+                        </>
                       )}
                       {hasDue && (
-                        <div className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-amber-100/90 border border-amber-400 text-amber-900 text-3xs font-bold w-full truncate shadow-2xs">
-                          <span className="w-1.5 h-1.5 rounded-full bg-amber-600 flex-shrink-0" />
-                          <span className="truncate">{dueCheques.length} due</span>
-                        </div>
+                        <>
+                          {/* Mobile compact box badge */}
+                          <div className="inline-flex items-center px-1 py-0.5 rounded bg-amber-100 border border-amber-400 text-amber-950 text-3xs font-black shadow-2xs sm:hidden">
+                            D: {dueCheques.length}
+                          </div>
+                          {/* Desktop full */}
+                          <div className="hidden sm:inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-amber-100/90 border border-amber-400 text-amber-900 text-3xs font-bold w-full shadow-2xs">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-600 flex-shrink-0" />
+                            <span className="truncate">{dueCheques.length} due</span>
+                          </div>
+                        </>
                       )}
                     </div>
                   </button>
@@ -557,7 +571,7 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
                   </button>
                 </div>
 
-                <div className={`grid ${hasBoth ? 'md:grid-cols-2' : 'grid-cols-1'} divide-y md:divide-y-0 md:divide-x divide-gray-300`}>
+                <div className={`grid ${hasBoth ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'} divide-y divide-gray-300 md:divide-y-0 md:divide-x`}>
 
                   {/* Due on this date */}
                   {dueCheques.length > 0 && (
@@ -752,7 +766,7 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
                             <th className="py-2.5 px-4">Shop</th>
                             <th className="py-2.5 px-4">Bank</th>
                             <th className="py-2.5 px-4">Cheque No</th>
-                            <th className="py-2.5 px-4 text-right">Amount</th>
+                            <th className="py-2.5 px-4 text-right">Amount (Rs.)</th>
                             <th className="py-2.5 px-4">Due Date</th>
                             <th className="py-2.5 px-4 text-center">Status</th>
                             <th className="py-2.5 px-4">Remarks / Invoice No</th>
@@ -770,7 +784,7 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
                               <td className="py-3 px-4 text-right font-mono font-bold text-gray-950">{formatLKR(cheque.amount)}</td>
                               <td className="py-3 px-4 font-mono font-semibold text-teal-700">{formatDate(cheque.dueDate)}</td>
                               <td className="py-3 px-4 text-center">
-                                <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold border ${STATUS_BADGE[cheque.status]}`}>
+                                <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs border ${STATUS_BADGE[cheque.status]}`}>
                                   {cheque.status}
                                 </span>
                               </td>
@@ -829,54 +843,106 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
                     </div>
 
                     {/* Mobile stacked cards */}
-                    <div className="block md:hidden divide-y divide-gray-100">
+                    <div className="block md:hidden p-3 space-y-2.5">
                       {group.cheques.map(cheque => (
-                        <div key={cheque.id} className="p-4 space-y-3 hover:bg-gray-50/20">
-                          <div className="flex justify-between items-start">
-                            <div>
-                              <h4 className="font-semibold text-gray-900 text-sm">
-                                {cheque.shop || <span className="italic text-gray-400">Not entered</span>}
-                              </h4>
-                              <p className="text-2xs text-gray-500">{cheque.bank}</p>
-                              <p className="text-3xs text-gray-400 font-mono mt-0.5">#{cheque.chequeNumber}</p>
+                        <div
+                          key={cheque.id}
+                          className={`rounded-xl border bg-white shadow-xs overflow-hidden ${cheque.status === 'BANKED'
+                            ? 'border-green-200'
+                            : cheque.status === 'REJECTED'
+                              ? 'border-red-200'
+                              : 'border-gray-200'
+                            }`}
+                        >
+                          {/* Card body: Bank, Cheque No, Amount, Shop, Due Date, Remarks */}
+                          <div className="p-3 space-y-2.5">
+                            {/* Top row: Bank + Cheque No & Amount + Status badge */}
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0 flex-1 space-y-1">
+                                {/* Bank & Cheque No (FOCUSED) */}
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="font-extrabold text-gray-900 text-xs bg-gray-100 px-2 py-0.5 rounded border border-gray-200">
+                                    {cheque.bank}
+                                  </span>
+                                  <span className="font-mono font-extrabold text-xs text-gray-900">
+                                    #{cheque.chequeNumber}
+                                  </span>
+                                </div>
+                                {/* Shop Name (GRAY) */}
+                                <p className="text-xs text-gray-500 truncate">
+                                  {cheque.shop || <span className="italic text-gray-400">No shop</span>}
+                                </p>
+                              </div>
+
+                              {/* Amount (FOCUSED) + Status badge (SMALLER) */}
+                              <div className="text-right flex-shrink-0">
+                                <p className="font-mono font-black text-lg text-gray-950 leading-none">{formatLKR(cheque.amount)}</p>
+                                <span className={`mt-1 inline-flex items-center rounded px-1 py-0.5 text-[9px] font-bold tracking-tight border ${cheque.status === 'BANKED'
+                                  ? 'bg-green-50 text-green-700 border-green-200'
+                                  : cheque.status === 'REJECTED'
+                                    ? 'bg-red-50 text-red-700 border-red-200'
+                                    : 'bg-amber-50 text-amber-700 border-amber-200'
+                                  }`}>
+                                  {cheque.status === 'BANKED' ? '✓ BANKED' : cheque.status === 'REJECTED' ? '✗ REJECTED' : '● PENDING'}
+                                </span>
+                              </div>
                             </div>
-                            <div className="text-right">
-                              <p className="font-mono font-bold text-sm text-gray-950">{formatLKR(cheque.amount)}</p>
-                              <span className={`mt-1.5 inline-flex items-center rounded-md px-2 py-0.5 text-3xs font-semibold border ${STATUS_BADGE[cheque.status]}`}>
-                                {cheque.status}
-                              </span>
+
+                            {/* Middle row: Due Date (FOCUSED) & Remarks (GRAY) */}
+                            <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-gray-100">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-3xs font-bold text-gray-400 uppercase tracking-wider">Due:</span>
+                                <span className="font-mono font-extrabold text-xs text-teal-800 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded">
+                                  {formatDate(cheque.dueDate)}
+                                </span>
+                              </div>
+                              {cheque.remarks && (
+                                <p className="text-3xs text-gray-400 italic truncate max-w-[140px]" title={cheque.remarks}>
+                                  {cheque.remarks}
+                                </p>
+                              )}
                             </div>
                           </div>
 
-                          <div className="flex justify-between items-center bg-gray-50 p-2 rounded-lg text-3xs font-mono text-gray-600">
-                            <span>Due: <b className="text-teal-700">{formatDate(cheque.dueDate)}</b></span>
-                          </div>
-
-                          {cheque.remarks && (
-                            <p className="text-3xs text-gray-500 border-l-2 border-gray-200 pl-2">{cheque.remarks}</p>
-                          )}
-
-                          <div className="flex items-center justify-between pt-2 border-t border-gray-100">
-                            <div className="flex items-center gap-1.5">
+                          {/* Bottom row: Smaller action buttons */}
+                          <div className="flex items-center justify-between px-3 py-1 bg-gray-50/70 border-t border-gray-100">
+                            <div className="flex items-center gap-1">
                               {cheque.status === 'PENDING' ? (
                                 <>
-                                  <button onClick={() => handleQuickStatus(cheque.id, 'BANKED')} className="inline-flex items-center gap-1 rounded-md bg-green-50 border border-green-200 text-green-700 px-2 py-1 text-3xs font-semibold cursor-pointer">
-                                    <CheckCircle2 className="h-3 w-3" /> Bank
+                                  <button
+                                    onClick={() => handleQuickStatus(cheque.id, 'BANKED')}
+                                    className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 bg-green-50 border border-green-200 text-green-700 text-[10px] font-semibold cursor-pointer active:scale-95 transition-transform"
+                                  >
+                                    <CheckCircle2 className="h-2.5 w-2.5" /> Banked
                                   </button>
-                                  <button onClick={() => handleQuickStatus(cheque.id, 'REJECTED')} className="inline-flex items-center gap-1 rounded-md bg-red-50 border border-red-200 text-red-700 px-2 py-1 text-3xs font-semibold cursor-pointer">
-                                    <X className="h-3 w-3" /> Reject
+                                  <button
+                                    onClick={() => handleQuickStatus(cheque.id, 'REJECTED')}
+                                    className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 bg-red-50 border border-red-200 text-red-700 text-[10px] font-semibold cursor-pointer active:scale-95 transition-transform"
+                                  >
+                                    <X className="h-2.5 w-2.5" /> Rejected
                                   </button>
                                 </>
                               ) : (
-                                <button onClick={() => handleQuickStatus(cheque.id, 'PENDING')} className="text-3xs text-gray-500 hover:underline cursor-pointer">Reset to Pending</button>
+                                <button
+                                  onClick={() => handleQuickStatus(cheque.id, 'PENDING')}
+                                  className="inline-flex items-center gap-1 rounded-md bg-white border border-gray-200 text-gray-600 px-2 py-1 text-3xs font-medium cursor-pointer"
+                                >
+                                  <RotateCcw className="h-2.5 w-2.5" /> Reset
+                                </button>
                               )}
                             </div>
-                            <div className="flex items-center gap-2">
-                              <button onClick={() => setEditingCheque(cheque)} className="p-1.5 rounded-lg border border-gray-200 bg-white text-gray-600 hover:text-teal-600 cursor-pointer">
-                                <Edit className="h-3.5 w-3.5" />
+                            <div className="flex items-center gap-1">
+                              <button
+                                onClick={() => setEditingCheque(cheque)}
+                                className="p-1 rounded-md border border-gray-200 bg-white text-gray-400 hover:text-teal-600 cursor-pointer"
+                              >
+                                <Edit className="h-3 w-3" />
                               </button>
-                              <button onClick={() => handleDelete(cheque.id)} className="p-1.5 rounded-lg border border-gray-200 bg-white text-gray-600 hover:text-red-600 cursor-pointer">
-                                <Trash2 className="h-3.5 w-3.5" />
+                              <button
+                                onClick={() => handleDelete(cheque.id)}
+                                className="p-1 rounded-md border border-gray-200 bg-white text-gray-400 hover:text-red-600 cursor-pointer"
+                              >
+                                <Trash2 className="h-3 w-3" />
                               </button>
                             </div>
                           </div>
