@@ -247,7 +247,7 @@ export default function TodayView({
             {/* Row 4: Shop / Customer + Remarks */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-medium text-gray-700">Shop / Customer</label>
+                <label className="block text-xs font-medium text-gray-700">Shop (Optional)</label>
                 <ShopAutocomplete
                   value={chequeForm.shop}
                   onChange={val => setChequeForm(prev => ({ ...prev, shop: val }))}
@@ -257,7 +257,7 @@ export default function TodayView({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-gray-700">Remarks (Optional)</label>
+                <label className="block text-xs font-medium text-gray-700">Remarks / Invoice no (Optional)</label>
                 <textarea
                   rows={1}
                   placeholder="Any special terms or notes..."

@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import {
   Landmark, Search, Edit, Trash2, X, CheckCircle2, ChevronLeft, ChevronRight,
-  Calendar, List, Check, AlertTriangle, CheckCheck, RotateCcw
+  Calendar, List, Check, AlertTriangle, CheckCheck, RotateCcw, TrendingUp, ChevronDown, ChevronUp, Clock
 } from 'lucide-react';
 import ShopAutocomplete from './ShopAutocomplete';
 import BankAutocomplete from './BankAutocomplete';
@@ -63,6 +63,11 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
 
   // ── Bulk date action state ────────────────────────────────────────────────
   const [bulkPending, setBulkPending] = useState<Record<string, boolean>>({}); // dateKey -> loading
+
+  // ── Due-From Analyzer state ───────────────────────────────────────────────
+  const [dueFromOpen, setDueFromOpen] = useState(false);
+  const [dueFromDate, setDueFromDate] = useState(todayStr);
+  const [dueFromListOpen, setDueFromListOpen] = useState(false);
 
   // ─── Actions ──────────────────────────────────────────────────────────────
 
@@ -191,30 +196,39 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
   const pageChequesCount = pageGroups.reduce((s, g) => s + g.cheques.length, 0);
 
   // ─── Summary stats (top cards) ────────────────────────────────────────────
-  const totalPending = cheques.filter(c => c.status === 'PENDING').length;
-  const totalBanked = cheques.filter(c => c.status === 'BANKED').length;
-  const totalRejected = cheques.filter(c => c.status === 'REJECTED').length;
-
+  const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+  const yesterdayStr = toYMD(yesterday);
   const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
   const tomorrowStr = toYMD(tomorrow);
+
+  const yesterdayCount = (chequesByDueDate[yesterdayStr] || []).length;
   const todayCount = (chequesByDueDate[todayStr] || []).length;
   const tomorrowCount = (chequesByDueDate[tomorrowStr] || []).length;
+
+  // ─── Due-From Analyzer data ───────────────────────────────────────────────
+  // All PENDING cheques with dueDate >= dueFromDate, sorted by dueDate ascending
+  const dueFromCheques = useMemo(() => {
+    if (!dueFromDate) return [];
+    return cheques
+      .filter(c => c.status === 'PENDING' && c.dueDate >= dueFromDate)
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  }, [cheques, dueFromDate]);
+
+  const dueFromTotal = useMemo(
+    () => dueFromCheques.reduce((s, c) => s + c.amount, 0),
+    [dueFromCheques]
+  );
 
   // ─── Render ───────────────────────────────────────────────────────────────
   return (
     <div className="space-y-6 animate-fade-in">
 
       {/* ── SUMMARY CARDS ────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-2xs">
-          <p className="text-2xs font-semibold text-gray-500 uppercase tracking-wider">Total</p>
-          <p className="mt-1 text-xl font-black text-gray-900 font-mono">{cheques.length}</p>
-          <p className="text-2xs text-gray-400">{formatLKR(cheques.reduce((s, c) => s + c.amount, 0))}</p>
-        </div>
-        <div className="rounded-xl border border-amber-200 bg-amber-25/40 p-4 shadow-2xs">
-          <p className="text-2xs font-semibold text-amber-700 uppercase tracking-wider">Pending</p>
-          <p className="mt-1 text-xl font-black text-amber-800 font-mono">{totalPending}</p>
-          <p className="text-2xs text-amber-600">{formatLKR(cheques.filter(c => c.status === 'PENDING').reduce((s, c) => s + c.amount, 0))}</p>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="rounded-xl border border-rose-200 bg-rose-25/40 p-4 shadow-2xs">
+          <p className="text-2xs font-semibold text-rose-700 uppercase tracking-wider">Due Yesterday</p>
+          <p className="mt-1 text-xl font-black text-rose-800 font-mono">{yesterdayCount}</p>
+          <p className="text-2xs text-rose-600">{formatLKR((chequesByDueDate[yesterdayStr] || []).reduce((s, c) => s + c.amount, 0))}</p>
         </div>
         <div className="rounded-xl border border-teal-200 bg-teal-25/40 p-4 shadow-2xs">
           <p className="text-2xs font-semibold text-teal-700 uppercase tracking-wider">Due Today</p>
@@ -226,6 +240,155 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
           <p className="mt-1 text-xl font-black text-sky-800 font-mono">{tomorrowCount}</p>
           <p className="text-2xs text-sky-600">{formatLKR((chequesByDueDate[tomorrowStr] || []).reduce((s, c) => s + c.amount, 0))}</p>
         </div>
+      </div>
+
+      {/* ── DUE FROM DATE ANALYZER ───────────────────────────────────────── */}
+      <div
+        id="due-from-analyzer"
+        className={`rounded-xl border-2 overflow-hidden transition-all duration-200 shadow-sm ${dueFromOpen
+          ? 'border-teal-400 bg-teal-50/40'
+          : 'border-gray-200 bg-white hover:border-gray-300'
+          }`}
+      >
+        {/* Trigger / Header row */}
+        <button
+          id="btn-due-from-toggle"
+          onClick={() => setDueFromOpen(o => !o)}
+          className="w-full flex items-center justify-between px-4 py-3 cursor-pointer group"
+        >
+          <div className="flex items-center gap-2.5">
+            <div className={`p-1.5 rounded-lg ${dueFromOpen
+              ? 'bg-teal-200 text-teal-800'
+              : 'bg-gray-100 text-gray-500 group-hover:bg-gray-200'
+              }`}>
+              <TrendingUp className="h-3.5 w-3.5" />
+            </div>
+            <span className={`text-sm font-semibold ${dueFromOpen ? 'text-teal-900' : 'text-gray-700'
+              }`}>
+              Due Amount Checker
+            </span>
+            {!dueFromOpen && (
+              <span className="text-2xs text-gray-400 font-medium">— check pending cheques from any date</span>
+            )}
+          </div>
+          <div className="flex items-center gap-3">
+            {dueFromOpen && dueFromCheques.length > 0 && (
+              <span className="text-xs font-bold font-mono text-teal-800">
+                {formatLKR(dueFromTotal)}
+              </span>
+            )}
+            {dueFromOpen
+              ? <ChevronUp className="h-4 w-4 text-teal-600" />
+              : <ChevronDown className="h-4 w-4 text-gray-400" />
+            }
+          </div>
+        </button>
+
+        {/* Expanded content */}
+        {dueFromOpen && (
+          <div className="border-t-2 border-teal-300 px-4 pt-4 pb-5 space-y-4">
+
+            {/* Date picker row */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+              <div className="flex items-center gap-2">
+                <Clock className="h-3.5 w-3.5 flex-shrink-0 text-teal-600" />
+                <span className="text-xs font-semibold text-teal-800">
+                  Show all PENDING cheques due from:
+                </span>
+              </div>
+              <input
+                id="input-due-from-date"
+                type="date"
+                value={dueFromDate}
+                onChange={e => {
+                  setDueFromDate(e.target.value);
+                  setDueFromListOpen(false);
+                }}
+                className="rounded-lg border-2 border-teal-300 bg-teal-100/60 text-teal-950 px-3 py-1.5 text-sm font-mono font-semibold shadow-2xs focus:border-teal-500 focus:ring-1 focus:ring-teal-400 focus:outline-none cursor-pointer"
+              />
+            </div>
+
+            {/* Result summary */}
+            {dueFromCheques.length === 0 ? (
+              <div className="flex items-center gap-2.5 py-3 px-4 rounded-lg bg-teal-100/60 border border-teal-200">
+                <CheckCircle2 className="h-4 w-4 text-teal-600 flex-shrink-0" />
+                <p className="text-xs font-semibold text-teal-800">
+                  No PENDING cheques due from {formatFriendlyDate(dueFromDate)} onwards. All clear!
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {/* Summary stats strip */}
+                <div className="grid grid-cols-2 gap-3 p-3 rounded-xl border-2 border-teal-300 bg-teal-100/50">
+                  <div className="text-center">
+                    <p className="text-2xl font-black font-mono text-teal-900">
+                      {dueFromCheques.length}
+                    </p>
+                    <p className="text-2xs font-semibold uppercase tracking-wider text-teal-700">
+                      Pending Cheques
+                    </p>
+                  </div>
+                  <div className="text-center border-l-2 border-teal-300">
+                    <p className="text-2xl font-black font-mono text-teal-900">
+                      {formatLKR(dueFromTotal)}
+                    </p>
+                    <p className="text-2xs font-semibold uppercase tracking-wider text-teal-700">
+                      Total Amount
+                    </p>
+                  </div>
+                </div>
+
+                {/* Expand/collapse cheque list */}
+                <button
+                  id="btn-due-from-list-toggle"
+                  onClick={() => setDueFromListOpen(o => !o)}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-lg border-2 border-teal-300 bg-teal-100/60 text-teal-800 text-xs font-semibold hover:bg-teal-100 cursor-pointer transition-colors"
+                >
+                  <span>{dueFromListOpen ? 'Hide' : 'View'} cheque breakdown</span>
+                  {dueFromListOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                </button>
+
+                {/* Cheque breakdown list */}
+                {dueFromListOpen && (
+                  <div className="rounded-xl border-2 border-teal-300 overflow-hidden">
+                    {/* Table header */}
+                    <div className="grid grid-cols-[1fr_auto_auto] gap-2 px-3 py-2 text-2xs font-bold uppercase tracking-wider bg-teal-200/80 text-teal-900">
+                      <span>Shop / Cheque</span>
+                      <span className="text-right">Due Date</span>
+                      <span className="text-right">Amount</span>
+                    </div>
+                    <div className="divide-y divide-gray-200 max-h-72 overflow-y-auto bg-white">
+                      {dueFromCheques.map(c => (
+                        <div
+                          key={c.id}
+                          className="grid grid-cols-[1fr_auto_auto] gap-2 px-3 py-2.5 items-center text-2xs hover:bg-teal-50/50"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-semibold text-gray-900 truncate">{c.shop || 'Unknown Shop'}</p>
+                            <p className="text-gray-500 font-mono text-3xs">{c.bank} · #{c.chequeNumber}</p>
+                          </div>
+                          <div className="text-right flex-shrink-0">
+                            <span className="inline-block font-mono font-bold text-3xs px-1.5 py-0.5 rounded bg-teal-100 text-teal-800">
+                              {formatFriendlyDate(c.dueDate)}
+                            </span>
+                          </div>
+                          <div className="text-right flex-shrink-0">
+                            <span className="font-mono font-bold text-gray-900">{formatLKR(c.amount)}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    {/* Footer total */}
+                    <div className="grid grid-cols-[1fr_auto_auto] gap-2 px-3 py-2.5 border-t-2 border-teal-300 bg-teal-100 text-teal-900">
+                      <span className="text-xs font-black uppercase tracking-wider col-span-2">Total</span>
+                      <span className="text-xs font-black font-mono text-right">{formatLKR(dueFromTotal)}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* ── TAB BAR ──────────────────────────────────────────────────────── */}
@@ -400,25 +563,37 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
                   {dueCheques.length > 0 && (
                     <div className="p-4 space-y-3">
                       <div className="flex items-center justify-between">
-                        <h5 className="text-2xs font-extrabold text-amber-800 uppercase tracking-wider flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-amber-500" />
+                        <h5 className="text-xs font-extrabold text-amber-800 uppercase tracking-wider flex items-center gap-1.5">
+                          <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
                           Due Cheques ({dueCheques.length})
                         </h5>
-                        <span className="text-2xs font-mono font-extrabold text-amber-900">
+                        <span className="text-xs sm:text-sm font-mono font-extrabold text-amber-900">
                           {formatLKR(dueCheques.reduce((s, c) => s + c.amount, 0))}
                         </span>
                       </div>
-                      <div className="space-y-2">
+                      <div className="space-y-2.5">
                         {dueCheques.map(c => (
-                          <div key={c.id} className="flex items-start justify-between p-2.5 rounded-lg border border-gray-300 bg-gray-50/80 gap-3 hover:border-gray-400 transition-colors">
-                            <div className="min-w-0">
-                              <p className="text-xs font-bold text-gray-900 truncate">{c.shop || 'Unknown Shop'}</p>
-                              <p className="text-3xs text-gray-600 font-mono">{c.bank} · #{c.chequeNumber}</p>
+                          <div key={c.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 sm:p-4 rounded-xl border border-gray-200 bg-gray-50/90 gap-3 hover:bg-gray-100/70 hover:border-gray-300 transition-colors shadow-2xs">
+                            <div className="flex items-center gap-2.5 text-xs sm:text-sm flex-wrap min-w-0">
+                              <span className="font-bold text-gray-900 bg-white border border-gray-200 px-2.5 py-1 rounded-md shadow-2xs shrink-0">
+                                {c.bank}
+                              </span>
+                              <span className="text-gray-300 font-light shrink-0">|</span>
+                              <span className="font-mono text-gray-800 font-bold shrink-0">
+                                #{c.chequeNumber}
+                              </span>
+                              <span className="text-gray-300 font-light shrink-0">|</span>
+                              <span className="font-mono text-gray-900 text-sm sm:text-base truncate">
+                                {c.shop || 'Unknown Shop'}
+                              </span>
+                              <span className="text-gray-300 font-light shrink-0">|</span>
+                              <span className="text-amber-800 font-mono text-xs bg-amber-100/90 border border-amber-300 px-2 py-0.5 rounded-md font-bold shrink-0">
+                                Due: {formatFriendlyDate(c.dueDate)}
+                              </span>
                             </div>
-                            <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
-                              <span className="text-xs font-bold font-mono text-gray-950">{formatLKR(c.amount)}</span>
-                              <span className={`inline-flex items-center rounded px-1.5 py-0.25 text-3xs font-semibold border ${STATUS_BADGE[c.status]}`}>
-                                {c.status}
+                            <div className="text-right shrink-0">
+                              <span className="text-base sm:text-lg font-black font-mono text-gray-950">
+                                {formatLKR(c.amount)}
                               </span>
                             </div>
                           </div>
@@ -431,26 +606,37 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
                   {receivedCheques.length > 0 && (
                     <div className="p-4 space-y-3">
                       <div className="flex items-center justify-between">
-                        <h5 className="text-2xs font-extrabold text-teal-800 uppercase tracking-wider flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-teal-500" />
+                        <h5 className="text-xs font-extrabold text-teal-800 uppercase tracking-wider flex items-center gap-1.5">
+                          <span className="w-2.5 h-2.5 rounded-full bg-teal-500" />
                           Received Cheques ({receivedCheques.length})
                         </h5>
-                        <span className="text-2xs font-mono font-extrabold text-teal-900">
+                        <span className="text-xs sm:text-sm font-mono font-extrabold text-teal-900">
                           {formatLKR(receivedCheques.reduce((s, c) => s + c.amount, 0))}
                         </span>
                       </div>
-                      <div className="space-y-2">
+                      <div className="space-y-2.5">
                         {receivedCheques.map(c => (
-                          <div key={c.id} className="flex items-start justify-between p-2.5 rounded-lg border border-gray-300 bg-gray-50/80 gap-3 hover:border-gray-400 transition-colors">
-                            <div className="min-w-0">
-                              <p className="text-xs font-bold text-gray-900 truncate">{c.shop || 'Unknown Shop'}</p>
-                              <p className="text-3xs text-gray-600 font-mono">{c.bank} · #{c.chequeNumber}</p>
-                              <p className="text-3xs text-teal-700 font-bold mt-0.5">Due: {formatFriendlyDate(c.dueDate)}</p>
+                          <div key={c.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 sm:p-4 rounded-xl border border-gray-200 bg-gray-50/90 gap-3 hover:bg-gray-100/70 hover:border-gray-300 transition-colors shadow-2xs">
+                            <div className="flex items-center gap-2.5 text-xs sm:text-sm flex-wrap min-w-0">
+                              <span className="font-bold text-gray-900 bg-white border border-gray-200 px-2.5 py-1 rounded-md shadow-2xs shrink-0">
+                                {c.bank}
+                              </span>
+                              <span className="text-gray-300 font-light shrink-0">|</span>
+                              <span className="font-mono text-gray-800 font-bold shrink-0">
+                                #{c.chequeNumber}
+                              </span>
+                              <span className="text-gray-300 font-light shrink-0">|</span>
+                              <span className="font-mono text-gray-900 text-sm sm:text-base truncate">
+                                {c.shop || 'Unknown Shop'}
+                              </span>
+                              <span className="text-gray-300 font-light shrink-0">|</span>
+                              <span className="text-teal-800 font-mono text-xs bg-teal-100/90 border border-teal-300 px-2 py-0.5 rounded-md font-bold shrink-0">
+                                Due: {formatFriendlyDate(c.dueDate)}
+                              </span>
                             </div>
-                            <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
-                              <span className="text-xs font-bold font-mono text-gray-950">{formatLKR(c.amount)}</span>
-                              <span className={`inline-flex items-center rounded px-1.5 py-0.25 text-3xs font-semibold border ${STATUS_BADGE[c.status]}`}>
-                                {c.status}
+                            <div className="text-right shrink-0">
+                              <span className="text-base sm:text-lg font-black font-mono text-gray-950">
+                                {formatLKR(c.amount)}
                               </span>
                             </div>
                           </div>
@@ -562,14 +748,14 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
                     <div className="hidden md:block overflow-x-auto">
                       <table className="w-full text-left border-collapse">
                         <thead>
-                          <tr className="text-2xs font-bold text-gray-500 uppercase tracking-wider border-b border-gray-150">
+                          <tr className="text-xs font-bold text-gray-500 uppercase tracking-wider border-b border-gray-150">
                             <th className="py-2.5 px-4">Shop</th>
                             <th className="py-2.5 px-4">Bank</th>
                             <th className="py-2.5 px-4">Cheque No</th>
                             <th className="py-2.5 px-4 text-right">Amount</th>
                             <th className="py-2.5 px-4">Due Date</th>
                             <th className="py-2.5 px-4 text-center">Status</th>
-                            <th className="py-2.5 px-4">Remarks</th>
+                            <th className="py-2.5 px-4">Remarks / Invoice No</th>
                             <th className="py-2.5 px-4 text-right">Actions</th>
                           </tr>
                         </thead>
@@ -577,7 +763,7 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
                           {group.cheques.map(cheque => (
                             <tr key={cheque.id} className="hover:bg-gray-50/50 transition-colors">
                               <td className="py-3 px-4 font-semibold text-gray-900">
-                                {cheque.shop || <span className="italic text-gray-400">Not set</span>}
+                                {cheque.shop || <span className="italic text-gray-300">Not entered</span>}
                               </td>
                               <td className="py-3 px-4 text-gray-700">{cheque.bank}</td>
                               <td className="py-3 px-4 font-mono font-semibold text-gray-600">{cheque.chequeNumber}</td>
@@ -649,7 +835,7 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
                           <div className="flex justify-between items-start">
                             <div>
                               <h4 className="font-semibold text-gray-900 text-sm">
-                                {cheque.shop || <span className="italic text-gray-400">Not set</span>}
+                                {cheque.shop || <span className="italic text-gray-400">Not entered</span>}
                               </h4>
                               <p className="text-2xs text-gray-500">{cheque.bank}</p>
                               <p className="text-3xs text-gray-400 font-mono mt-0.5">#{cheque.chequeNumber}</p>
