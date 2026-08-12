@@ -94,6 +94,28 @@ export async function fetchShops(): Promise<string[]> {
   return res.json();
 }
 
+export interface ScannedCheque {
+  chequeNumber: string | null;
+  amount: number | null;
+  bank: string | null;
+  dueDate: string | null; // YYYY-MM-DD or null
+}
+
+export async function scanChequeImage(file: File): Promise<ScannedCheque[]> {
+  const formData = new FormData();
+  formData.append('image', file);
+  const res = await fetch('/api/cheques/scan', {
+    method: 'POST',
+    body: formData,
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: 'Scan failed' }));
+    throw new Error(err.error ?? 'Scan failed');
+  }
+  const data = await res.json();
+  return data.cheques as ScannedCheque[];
+}
+
 // Helper: Format amount in LKR with thousands separators
 export function formatLKR(amount: number): string {
   const formatted = amount.toLocaleString('en-US', {

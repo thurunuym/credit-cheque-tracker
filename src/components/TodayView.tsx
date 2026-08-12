@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Landmark, Receipt, Sparkles, Send, Coins, CreditCard, LandmarkIcon, Check, ChevronDown, ChevronUp, Search } from 'lucide-react';
+import { Landmark, Receipt, Sparkles, Send, Coins, CreditCard, LandmarkIcon, Check, ChevronDown, ChevronUp, Search, Camera } from 'lucide-react';
+import ChequeScanner from './ChequeScanner';
 import ShopAutocomplete from './ShopAutocomplete';
 import BankAutocomplete from './BankAutocomplete';
 import { Cheque, CreditInvoice, PaymentMethod } from '../types';
@@ -35,6 +36,7 @@ export default function TodayView({
   });
   const [isSubmittingCheque, setIsSubmittingCheque] = useState(false);
   const [chequeSuccess, setChequeSuccess] = useState(false);
+  const [showScanner, setShowScanner] = useState(false);
 
   // Credit Invoice form states
   const [invoiceForm, setInvoiceForm] = useState({
@@ -168,14 +170,25 @@ export default function TodayView({
 
         {/* ADD CHEQUE PANEL */}
         <div id="quick-add-cheque-card" className="rounded-xl border border-gray-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center space-x-3 border-b border-gray-100 pb-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-50 text-teal-600">
-              <Landmark className="h-5 w-5" />
+          <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+            <div className="flex items-center space-x-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-50 text-teal-600">
+                <Landmark className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-semibold text-gray-900">Receive Cheque</h2>
+                <p className="text-xs text-gray-500">Log a newly received customer cheque</p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-base font-semibold text-gray-900">Receive Cheque</h2>
-              <p className="text-xs text-gray-500">Log a newly received customer cheque</p>
-            </div>
+            <button
+              id="btn-scan-cheque"
+              onClick={() => setShowScanner(true)}
+              title="Scan cheque photo with AI"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700 transition-colors shadow-sm cursor-pointer"
+            >
+              <Camera className="h-3.5 w-3.5" />
+              Scan
+            </button>
           </div>
 
           <form onSubmit={handleChequeSubmit} className="mt-4 space-y-4">
@@ -622,6 +635,14 @@ export default function TodayView({
           </div>
         )}
       </div>
+
+      {/* Cheque Scanner Modal */}
+      {showScanner && (
+        <ChequeScanner
+          onAddCheque={onAddCheque}
+          onClose={() => setShowScanner(false)}
+        />
+      )}
 
     </div>
   );
