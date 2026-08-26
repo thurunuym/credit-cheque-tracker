@@ -67,6 +67,7 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
   // ── Due-From Analyzer state ───────────────────────────────────────────────
   const [dueFromOpen, setDueFromOpen] = useState(false);
   const [dueFromDate, setDueFromDate] = useState(todayStr);
+  const [dueToDate, setDueToDate] = useState('');
   const [dueFromListOpen, setDueFromListOpen] = useState(false);
 
   // ─── Actions ──────────────────────────────────────────────────────────────
@@ -206,13 +207,17 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
   const tomorrowCount = (chequesByDueDate[tomorrowStr] || []).length;
 
   // ─── Due-From Analyzer data ───────────────────────────────────────────────
-  // All PENDING cheques with dueDate >= dueFromDate, sorted by dueDate ascending
+  // All PENDING cheques with dueDate >= dueFromDate (and <= dueToDate if set), sorted ascending
   const dueFromCheques = useMemo(() => {
     if (!dueFromDate) return [];
     return cheques
-      .filter(c => c.status === 'PENDING' && c.dueDate >= dueFromDate)
+      .filter(c =>
+        c.status === 'PENDING' &&
+        c.dueDate >= dueFromDate &&
+        (!dueToDate || c.dueDate <= dueToDate)
+      )
       .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-  }, [cheques, dueFromDate]);
+  }, [cheques, dueFromDate, dueToDate]);
 
   const dueFromTotal = useMemo(
     () => dueFromCheques.reduce((s, c) => s + c.amount, 0),
@@ -289,23 +294,53 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
           <div className="border-t-2 border-teal-300 px-4 pt-4 pb-5 space-y-4">
 
             {/* Date picker row */}
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+            <div className="flex flex-col gap-2">
               <div className="flex items-center gap-2">
                 <Clock className="h-3.5 w-3.5 flex-shrink-0 text-teal-600" />
                 <span className="text-xs font-semibold text-teal-800">
                   Show all PENDING cheques due from:
                 </span>
               </div>
-              <input
-                id="input-due-from-date"
-                type="date"
-                value={dueFromDate}
-                onChange={e => {
-                  setDueFromDate(e.target.value);
-                  setDueFromListOpen(false);
-                }}
-                className="rounded-lg border-2 border-teal-300 bg-teal-100/60 text-teal-950 px-3 py-1.5 text-sm font-mono font-semibold shadow-2xs focus:border-teal-500 focus:ring-1 focus:ring-teal-400 focus:outline-none cursor-pointer"
-              />
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-2xs font-bold text-teal-700 uppercase tracking-wider w-6 text-right">From</span>
+                  <input
+                    id="input-due-from-date"
+                    type="date"
+                    value={dueFromDate}
+                    onChange={e => {
+                      setDueFromDate(e.target.value);
+                      setDueFromListOpen(false);
+                    }}
+                    className="rounded-lg border-2 border-teal-300 bg-teal-100/60 text-teal-950 px-3 py-1.5 text-sm font-mono font-semibold shadow-2xs focus:border-teal-500 focus:ring-1 focus:ring-teal-400 focus:outline-none cursor-pointer"
+                  />
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-2xs font-bold text-teal-700 uppercase tracking-wider w-6 text-right">To</span>
+                  <input
+                    id="input-due-to-date"
+                    type="date"
+                    value={dueToDate}
+                    min={dueFromDate || undefined}
+                    onChange={e => {
+                      setDueToDate(e.target.value);
+                      setDueFromListOpen(false);
+                    }}
+                    className="rounded-lg border-2 border-teal-300 bg-teal-100/60 text-teal-950 px-3 py-1.5 text-sm font-mono font-semibold shadow-2xs focus:border-teal-500 focus:ring-1 focus:ring-teal-400 focus:outline-none cursor-pointer"
+                    placeholder="Any"
+                  />
+                  {dueToDate && (
+                    <button
+                      id="btn-clear-due-to-date"
+                      onClick={() => { setDueToDate(''); setDueFromListOpen(false); }}
+                      title="Clear end date"
+                      className="p-1 rounded-md text-teal-600 hover:bg-teal-200 transition-colors cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
 
             {/* Result summary */}
@@ -313,7 +348,9 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
               <div className="flex items-center gap-2.5 py-3 px-4 rounded-lg bg-teal-100/60 border border-teal-200">
                 <CheckCircle2 className="h-4 w-4 text-teal-600 flex-shrink-0" />
                 <p className="text-xs font-semibold text-teal-800">
-                  No PENDING cheques due from {formatFriendlyDate(dueFromDate)} onwards. All clear!
+                  No PENDING cheques due {dueToDate
+                    ? <>from {formatFriendlyDate(dueFromDate)} to {formatFriendlyDate(dueToDate)}</>
+                    : <>from {formatFriendlyDate(dueFromDate)} onwards</>}. All clear!
                 </p>
               </div>
             ) : (
