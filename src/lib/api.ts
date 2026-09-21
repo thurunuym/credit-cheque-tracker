@@ -125,27 +125,38 @@ export function formatLKR(amount: number): string {
   return `${formatted}`;
 }
 
-// Helper: Format ISO date string to YYYY-MM-DD
-export function formatDate(dateString: string): string {
+// Helper: Format date string to YYYY-MM-DD for HTML <input type="date">
+export function toInputDate(dateString: string): string {
   if (!dateString) return '';
+  const match = dateString.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (match) return `${match[1]}-${match[2]}-${match[3]}`;
   const date = new Date(dateString);
-  if (isNaN(date.getTime())) return dateString;
+  if (isNaN(date.getTime())) return '';
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 }
 
-// Helper: Get friendly date string (e.g. "Jul 18, 2026")
-export function formatFriendlyDate(dateString: string): string {
+// Helper: Format date string to DD/MM/YYYY (date/month/year)
+export function formatDate(dateString: string): string {
   if (!dateString) return '';
+  const match = dateString.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (match) {
+    const [, y, m, d] = match;
+    return `${d}/${m}/${y}`;
+  }
   const date = new Date(dateString);
   if (isNaN(date.getTime())) return dateString;
-  return date.toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${day}/${month}/${year}`;
+}
+
+// Helper: Format friendly date string (DD/MM/YYYY)
+export function formatFriendlyDate(dateString: string): string {
+  return formatDate(dateString);
 }
 
 // Helper: Calculate credit invoice outstanding balance

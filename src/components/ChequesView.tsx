@@ -1,12 +1,14 @@
 import React, { useState, useMemo } from 'react';
 import {
   Landmark, Search, Edit, Trash2, X, CheckCircle2, ChevronLeft, ChevronRight,
-  Calendar, List, Check, AlertTriangle, CheckCheck, RotateCcw, TrendingUp, ChevronDown, ChevronUp, Clock
+  Calendar, List, Check, AlertTriangle, CheckCheck, RotateCcw, TrendingUp, ChevronDown, ChevronUp, Clock,
+  Table2, Download
 } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import ShopAutocomplete from './ShopAutocomplete';
 import BankAutocomplete from './BankAutocomplete';
 import { Cheque, ChequeStatus } from '../types';
-import { formatLKR, formatFriendlyDate, formatDate } from '../lib/api';
+import { formatLKR, formatFriendlyDate, formatDate, toInputDate } from '../lib/api';
 
 interface ChequesViewProps {
   cheques: Cheque[];
@@ -43,12 +45,16 @@ const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }: ChequesViewProps) {
   const todayStr = toYMD(new Date());
+  const today = new Date();
 
   // ── Tab state ────────────────────────────────────────────────────────────
-  const [activeTab, setActiveTab] = useState<'calendar' | 'seeAll'>('calendar');
+  const [activeTab, setActiveTab] = useState<'calendar' | 'seeAll' | 'schedule'>('calendar');
+
+  // ── Schedule (monthly pivot) state ───────────────────────────────────────
+  const [scheduleYear, setScheduleYear] = useState(today.getFullYear());
+  const [scheduleMonth, setScheduleMonth] = useState(today.getMonth());
 
   // ── Calendar state ───────────────────────────────────────────────────────
-  const today = new Date();
   const [calYear, setCalYear] = useState(today.getFullYear());
   const [calMonth, setCalMonth] = useState(today.getMonth());
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
@@ -223,6 +229,61 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
     () => dueFromCheques.reduce((s, c) => s + c.amount, 0),
     [dueFromCheques]
   );
+
+  // ─── Monthly schedule pivot data ──────────────────────────────────────────
+  // For the selected month: collect all due dates that have at least one cheque.
+  // Build rows: date → cheques sorted by amount desc.
+  // Max columns = max cheques on any single date.
+  const scheduleData = useMemo(() => {
+    const monthStr = `${scheduleYear}-${String(scheduleMonth + 1).padStart(2, '0')}`;
+    // All cheques due in this month
+    const monthCheques = cheques.filter(c => c.dueDate.startsWith(monthStr));
+    // Group by dueDate
+    const byDate: Record<string, Cheque[]> = {};
+    monthCheques.forEach(c => {
+      if (!byDate[c.dueDate]) byDate[c.dueDate] = [];
+      byDate[c.dueDate].push(c);
+    });
+    const dates = Object.keys(byDate).sort();
+    const maxCols = dates.reduce((m, d) => Math.max(m, byDate[d].length), 0);
+    return { dates, byDate, maxCols };
+  }, [cheques, scheduleYear, scheduleMonth]);
+
+  // ─── Excel Export ────────────────────────────────────────────────────────
+  const exportScheduleToExcel = () => {
+    const { byDate, maxCols } = scheduleData;
+    const totalDays = getDaysInMonth(scheduleYear, scheduleMonth);
+    const colsCount = Math.max(1, maxCols);
+
+    // Header: Date | #1 | #2 | ... | Total
+    const header = ['Date', ...Array.from({ length: colsCount }, (_, i) => `#${i + 1}`), 'Total'];
+    const rows: (string | number)[][] = [header];
+
+    let grandTotal = 0;
+    for (let day = 1; day <= totalDays; day++) {
+      const dateStr = `${scheduleYear}-${String(scheduleMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const dayCheques = byDate[dateStr] || [];
+      const dayTotal = dayCheques.reduce((s, c) => s + c.amount, 0);
+      grandTotal += dayTotal;
+
+      // Day number only for date, raw numeric amounts for cheque cols
+      const amountCols: (number | string)[] = dayCheques.map(c => c.amount);
+      while (amountCols.length < colsCount) amountCols.push('');
+      rows.push([day, ...amountCols, dayCheques.length > 0 ? dayTotal : '']);
+    }
+    // Grand total row
+    rows.push(['TOTAL', ...Array(colsCount).fill(''), grandTotal]);
+
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols'] = [
+      { wch: 8 },
+      ...Array(colsCount).fill({ wch: 16 }),
+      { wch: 16 },
+    ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, `${MONTH_NAMES[scheduleMonth]} ${scheduleYear}`);
+    XLSX.writeFile(wb, `Due-Schedule-${MONTH_NAMES[scheduleMonth]}-${scheduleYear}.xlsx`);
+  };
 
   // ─── Render ───────────────────────────────────────────────────────────────
   return (
@@ -452,6 +513,17 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
           <List className="h-4 w-4" />
           See All
           <span className="ml-1 inline-flex items-center justify-center rounded-full bg-gray-200 px-1.5 py-0.5 text-2xs font-bold text-gray-700">{cheques.length}</span>
+        </button>
+        <button
+          id="tab-schedule"
+          onClick={() => setActiveTab('schedule')}
+          className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-all cursor-pointer ${activeTab === 'schedule'
+            ? 'bg-white text-teal-700 shadow-sm border border-gray-200'
+            : 'text-gray-500 hover:text-gray-700'
+            }`}
+        >
+          <Table2 className="h-4 w-4" />
+          Monthly Schedule
         </button>
       </div>
 
@@ -1038,6 +1110,132 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
         </div>
       )}
 
+      {/* ══════════════════════════════════════════════════════════════════ */}
+      {/*  MONTHLY SCHEDULE VIEW                                            */}
+      {/* ══════════════════════════════════════════════════════════════════ */}
+      {activeTab === 'schedule' && (() => {
+        const { dates, byDate, maxCols } = scheduleData;
+        const grandTotal = dates.reduce((s, d) => s + byDate[d].reduce((ss, c) => ss + c.amount, 0), 0);
+        const prevSchedMonth = () => {
+          if (scheduleMonth === 0) { setScheduleYear(y => y - 1); setScheduleMonth(11); }
+          else setScheduleMonth(m => m - 1);
+        };
+        const nextSchedMonth = () => {
+          if (scheduleMonth === 11) { setScheduleYear(y => y + 1); setScheduleMonth(0); }
+          else setScheduleMonth(m => m + 1);
+        };
+        return (
+          <div className="space-y-4 animate-fade-in">
+            {/* Header bar */}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              {/* Month navigator */}
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={prevSchedMonth}
+                  className="p-2 rounded-lg bg-white border border-gray-300 hover:bg-gray-100 text-gray-700 transition-colors shadow-2xs cursor-pointer"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <h3 className="text-base font-extrabold text-gray-900 min-w-[170px] text-center">
+                  {MONTH_NAMES[scheduleMonth]} {scheduleYear}
+                </h3>
+                <button
+                  onClick={nextSchedMonth}
+                  className="p-2 rounded-lg bg-white border border-gray-300 hover:bg-gray-100 text-gray-700 transition-colors shadow-2xs cursor-pointer"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+              {/* Export button — desktop only */}
+              <button
+                id="btn-export-schedule-excel"
+                onClick={exportScheduleToExcel}
+                className="hidden md:inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-teal-600 text-white text-sm font-semibold hover:bg-teal-700 cursor-pointer transition-colors shadow-sm"
+              >
+                <Download className="h-4 w-4" />
+                Export to Excel
+              </button>
+            </div>
+
+            {dates.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-20 rounded-xl border border-gray-200 bg-white text-center">
+                <Table2 className="h-8 w-8 text-gray-300 mb-3" />
+                <p className="text-sm font-medium text-gray-600">No cheques due in {MONTH_NAMES[scheduleMonth]} {scheduleYear}</p>
+                <p className="text-xs text-gray-400 mt-1">Navigate to a different month.</p>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left" style={{ minWidth: `${(maxCols + 2) * 100}px` }}>
+                    <thead>
+                      <tr className="bg-gray-50 border-b-2 border-gray-200">
+                        <th className="py-2.5 px-3 text-xs font-extrabold text-gray-700 uppercase tracking-wider whitespace-nowrap border-r border-gray-200 sticky left-0 bg-gray-50 z-10 min-w-[52px]">
+                          Date
+                        </th>
+                        {Array.from({ length: maxCols }, (_, i) => (
+                          <th key={i} className="py-2.5 px-3 text-xs font-extrabold text-teal-700 uppercase tracking-wider whitespace-nowrap border-r border-gray-200 min-w-[110px] text-right">
+                            #{i + 1}
+                          </th>
+                        ))}
+                        <th className="py-2.5 px-3 text-xs font-extrabold text-gray-700 uppercase tracking-wider text-right whitespace-nowrap min-w-[110px]">
+                          Total
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {dates.map((date, rowIdx) => {
+                        const dayCheques = byDate[date];
+                        const dayTotal = dayCheques.reduce((s, c) => s + c.amount, 0);
+                        return (
+                          <tr key={date} className={rowIdx % 2 === 0 ? 'bg-white' : 'bg-gray-50/50'}>
+                            {/* Date cell — day number only, sticky */}
+                            <td className={`py-2.5 px-3 border-r border-gray-200 sticky left-0 z-10 text-center ${rowIdx % 2 === 0 ? 'bg-white' : 'bg-gray-50/50'}`}>
+                              <span className="text-sm font-extrabold text-gray-900">{parseInt(date.split('-')[2], 10)}</span>
+                            </td>
+                            {/* Cheque cells */}
+                            {Array.from({ length: maxCols }, (_, colIdx) => {
+                              const c = dayCheques[colIdx];
+                              return (
+                                <td key={colIdx} className="py-2.5 px-3 border-r border-gray-100 text-right">
+                                  {c ? (
+                                    <span className="text-sm font-black font-mono text-teal-800">{formatLKR(c.amount)}</span>
+                                  ) : (
+                                    <span className="text-gray-200">—</span>
+                                  )}
+                                </td>
+                              );
+                            })}
+                            {/* Daily total */}
+                            <td className="py-2.5 px-3 text-right">
+                              <span className="text-sm font-black font-mono text-gray-950">{formatLKR(dayTotal)}</span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    {/* Grand total footer */}
+                    <tfoot>
+                      <tr className="bg-teal-50 border-t-2 border-teal-200">
+                        <td className="py-3.5 px-4 border-r border-teal-200 sticky left-0 bg-teal-50 z-10">
+                          <span className="text-xs font-extrabold text-teal-800 uppercase tracking-wider">Month Total</span>
+                        </td>
+                        {Array.from({ length: maxCols }, (_, i) => (
+                          <td key={i} className="py-3.5 px-4 border-r border-teal-100" />
+                        ))}
+                        <td className="py-3.5 px-4 text-right">
+                          <span className="text-base font-black font-mono text-teal-900">{formatLKR(grandTotal)}</span>
+                          <p className="text-3xs text-teal-600 mt-0.5">{dates.reduce((s, d) => s + byDate[d].length, 0)} cheques total</p>
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
       {/* ── EDIT CHEQUE MODAL ─────────────────────────────────────────────── */}
       {editingCheque && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/50 backdrop-blur-xs">
@@ -1108,7 +1306,7 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
                   <input
                     type="date"
                     required
-                    value={formatDate(editingCheque.receivedDate)}
+                    value={toInputDate(editingCheque.receivedDate)}
                     onChange={e => setEditingCheque(prev => prev ? ({ ...prev, receivedDate: e.target.value }) : null)}
                     className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-xs shadow-2xs focus:border-teal-500 focus:ring-1 focus:ring-teal-500 focus:outline-none"
                   />
@@ -1118,7 +1316,7 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
                   <input
                     type="date"
                     required
-                    value={formatDate(editingCheque.dueDate)}
+                    value={toInputDate(editingCheque.dueDate)}
                     onChange={e => setEditingCheque(prev => prev ? ({ ...prev, dueDate: e.target.value }) : null)}
                     className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-xs shadow-2xs focus:border-teal-500 focus:ring-1 focus:ring-teal-500 focus:outline-none"
                   />
