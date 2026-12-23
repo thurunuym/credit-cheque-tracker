@@ -714,10 +714,19 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
                                 Due: {formatFriendlyDate(c.dueDate)}
                               </span>
                             </div>
-                            <div className="text-right shrink-0">
+                            <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
                               <span className="text-base sm:text-lg font-black font-mono text-gray-950">
                                 {formatLKR(c.amount)}
                               </span>
+                              <button
+                                type="button"
+                                onClick={() => setEditingCheque(c)}
+                                aria-label={`Edit cheque ${c.chequeNumber}`}
+                                className="inline-flex items-center gap-1 rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-600 hover:border-teal-400 hover:text-teal-700 transition-colors cursor-pointer"
+                              >
+                                <Edit className="h-3.5 w-3.5" />
+                                Edit
+                              </button>
                             </div>
                           </div>
                         ))}
@@ -757,10 +766,19 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
                                 Due: {formatFriendlyDate(c.dueDate)}
                               </span>
                             </div>
-                            <div className="text-right shrink-0">
+                            <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
                               <span className="text-base sm:text-lg font-black font-mono text-gray-950">
                                 {formatLKR(c.amount)}
                               </span>
+                              <button
+                                type="button"
+                                onClick={() => setEditingCheque(c)}
+                                aria-label={`Edit cheque ${c.chequeNumber}`}
+                                className="inline-flex items-center gap-1 rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-600 hover:border-teal-400 hover:text-teal-700 transition-colors cursor-pointer"
+                              >
+                                <Edit className="h-3.5 w-3.5" />
+                                Edit
+                              </button>
                             </div>
                           </div>
                         ))}
@@ -1239,7 +1257,7 @@ export default function ChequesView({ cheques, onUpdateCheque, onDeleteCheque }:
       {/* ── EDIT CHEQUE MODAL ─────────────────────────────────────────────── */}
       {editingCheque && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/50 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-xl border border-gray-200 bg-white p-6 shadow-xl animate-scale-in">
+          <div className="w-full max-w-lg max-h-full overflow-y-auto rounded-xl border border-gray-200 bg-white p-6 shadow-xl animate-scale-in">
             <div className="flex items-center justify-between border-b border-gray-150 pb-3">
               <h3 className="text-base font-semibold text-gray-900 flex items-center gap-1.5">
                 <Edit className="h-4 w-4 text-teal-600" />

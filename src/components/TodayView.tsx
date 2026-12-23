@@ -1,15 +1,27 @@
-import React, { useState } from 'react';
-import { Landmark, Receipt, Sparkles, Send, Coins, CreditCard, LandmarkIcon, Check, ChevronDown, ChevronUp, Search, Camera } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Landmark, Receipt, Sparkles, Send, Coins, CreditCard, LandmarkIcon, Check, ChevronDown, ChevronUp, Search, Camera, Plus, Trash2, AlertCircle } from 'lucide-react';
 import ChequeScanner from './ChequeScanner';
 import ShopAutocomplete from './ShopAutocomplete';
 import BankAutocomplete from './BankAutocomplete';
 import { Cheque, CreditInvoice, PaymentMethod } from '../types';
 import { formatLKR, formatFriendlyDate, calculateBalance } from '../lib/api';
 
+interface ChequeRow {
+  id: number; // local key for list management
+  shop: string;
+  bank: string;
+  chequeNumber: string;
+  amount: string;
+  dueDate: string;
+  remarks: string;
+}
+
 interface TodayViewProps {
   invoices: CreditInvoice[];
   shops: string[];
   onAddCheque: (cheque: any) => Promise<any>;
+  /** Saves several cheques; resolves to the indexes that failed. */
+  onAddCheques: (cheques: Omit<Cheque, 'id' | 'createdAt'>[]) => Promise<number[]>;
   onAddCreditInvoice: (invoice: any) => Promise<any>;
   onRecordPayment: (invoiceId: string, payment: any) => Promise<any>;
 }
@@ -18,24 +30,37 @@ export default function TodayView({
   invoices,
   shops,
   onAddCheque,
+  onAddCheques,
   onAddCreditInvoice,
   onRecordPayment
 }: TodayViewProps) {
   const todayStr = new Date().toISOString().split('T')[0];
 
-  // Cheque form states
-  const [chequeForm, setChequeForm] = useState({
+  // Cheque form states: one shared received date, one or more cheques under it
+  const nextRowId = useRef(1);
+  const newChequeRow = (dueDate: string): ChequeRow => ({
+    id: nextRowId.current++,
     shop: '',
     bank: '',
     chequeNumber: '',
     amount: '',
-    receivedDate: todayStr,
-    dueDate: todayStr,
-    remarks: '',
-    status: 'PENDING' as const
+    dueDate,
+    remarks: ''
   });
+  const [receivedDate, setReceivedDate] = useState(todayStr);
+  const [chequeRows, setChequeRows] = useState<ChequeRow[]>(() => [newChequeRow(todayStr)]);
+  const [focusRowId, setFocusRowId] = useState<number | null>(null);
   const [isSubmittingCheque, setIsSubmittingCheque] = useState(false);
-  const [chequeSuccess, setChequeSuccess] = useState(false);
+  const [chequeSuccessCount, setChequeSuccessCount] = useState(0);
+  const [chequeError, setChequeError] = useState('');
+  const chequeTotal = chequeRows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
+
+  // Move the cursor to the first field of a newly added cheque
+  useEffect(() => {
+    if (focusRowId === null) return;
+    document.querySelector<HTMLInputElement>(`#cheque-row-${focusRowId} input`)?.focus();
+  }, [focusRowId]);
+
   const [showScanner, setShowScanner] = useState(false);
 
   // Credit Invoice form states
@@ -77,29 +102,48 @@ export default function TodayView({
     return matchesSearch;
   });
 
+  const updateChequeRow = (id: number, updates: Partial<ChequeRow>) => {
+    setChequeRows(prev => prev.map(row => (row.id === id ? { ...row, ...updates } : row)));
+  };
+
+  const addChequeRow = () => {
+    // Start from the previous cheque's due date, since batches often share it
+    const row = newChequeRow(chequeRows[chequeRows.length - 1].dueDate);
+    setChequeRows(prev => [...prev, row]);
+    setFocusRowId(row.id);
+  };
+
+  const removeChequeRow = (id: number) => {
+    setChequeRows(prev => prev.filter(row => row.id !== id));
+  };
+
   const handleChequeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!chequeForm.bank || !chequeForm.chequeNumber || !chequeForm.amount) return;
+    if (chequeRows.some(row => !row.bank || !row.chequeNumber || !row.amount)) return;
     setIsSubmittingCheque(true);
+    setChequeError('');
     try {
-      await onAddCheque({
-        ...chequeForm,
-        amount: Number(chequeForm.amount)
-      });
-      setChequeSuccess(true);
-      setChequeForm({
-        shop: '',
-        bank: '',
-        chequeNumber: '',
-        amount: '',
-        receivedDate: todayStr,
-        dueDate: todayStr,
-        remarks: '',
-        status: 'PENDING'
-      });
-      setTimeout(() => setChequeSuccess(false), 3000);
-    } catch (err) {
-      console.error('Error adding cheque:', err);
+      const failed = await onAddCheques(
+        chequeRows.map(({ id, ...row }) => ({
+          ...row,
+          amount: Number(row.amount),
+          receivedDate,
+          status: 'PENDING' as const
+        }))
+      );
+      const savedCount = chequeRows.length - failed.length;
+      if (failed.length > 0) {
+        // Keep only the unsaved cheques so a retry can't create duplicates
+        setChequeRows(chequeRows.filter((_, i) => failed.includes(i)));
+        setChequeError(
+          `${savedCount > 0 ? `${savedCount} saved. ` : ''}${failed.length} cheque${failed.length !== 1 ? 's' : ''} could not be saved. Please try again.`
+        );
+      } else {
+        // The received date is kept, so further cheques for the same day don't need it again
+        setChequeRows([newChequeRow(todayStr)]);
+        setChequeSuccessCount(savedCount);
+        setTimeout(() => setChequeSuccessCount(0), 3000);
+      }
     } finally {
       setIsSubmittingCheque(false);
     }
@@ -192,116 +236,162 @@ export default function TodayView({
           </div>
 
           <form onSubmit={handleChequeSubmit} className="mt-4 space-y-4">
-            {/* Row 1: Received Date — full width, most important context first */}
+            <fieldset disabled={isSubmittingCheque} className="min-w-0 space-y-4">
+            {/* Received Date — shared by every cheque below */}
             <div>
-              <label className="block text-xs font-medium text-gray-700">Received Date</label>
+              <label className="block text-xs font-medium text-gray-700">Received Date{chequeRows.length > 1 && ' (applies to all cheques)'}</label>
               <input
                 type="date"
                 required
-                value={chequeForm.receivedDate}
-                onChange={e => setChequeForm(prev => ({ ...prev, receivedDate: e.target.value }))}
+                value={receivedDate}
+                onChange={e => setReceivedDate(e.target.value)}
                 className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-2xs focus:border-teal-500 focus:ring-1 focus:ring-teal-500 focus:outline-none"
               />
             </div>
 
-            {/* Row 2: Bank + Cheque Number */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-xs font-medium text-gray-700">Bank <span className="text-red-500">*</span></label>
-                <BankAutocomplete
-                  value={chequeForm.bank}
-                  onChange={val => setChequeForm(prev => ({ ...prev, bank: val }))}
-                  required
-                  placeholder="e.g. Commercial Bank"
-                  className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-2xs focus:border-teal-500 focus:ring-1 focus:ring-teal-500 focus:outline-none"
-                />
+            {chequeRows.map((row, idx) => (
+              <div
+                key={row.id}
+                id={`cheque-row-${row.id}`}
+                className={chequeRows.length > 1 ? 'space-y-4 rounded-lg border border-gray-200 bg-gray-50/50 p-4' : 'space-y-4'}
+              >
+                {chequeRows.length > 1 && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-gray-700">Cheque {idx + 1}</span>
+                    <button
+                      type="button"
+                      onClick={() => removeChequeRow(row.id)}
+                      title="Remove this cheque"
+                      aria-label={`Remove cheque ${idx + 1}`}
+                      className="p-1 rounded-md text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
+
+                {/* Bank + Cheque Number */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700">Bank <span className="text-red-500">*</span></label>
+                    <BankAutocomplete
+                      value={row.bank}
+                      onChange={val => updateChequeRow(row.id, { bank: val })}
+                      required
+                      placeholder="e.g. Commercial Bank"
+                      className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-2xs focus:border-teal-500 focus:ring-1 focus:ring-teal-500 focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700">Cheque Number <span className="text-red-500">*</span></label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. 450123"
+                      value={row.chequeNumber}
+                      onChange={e => updateChequeRow(row.id, { chequeNumber: e.target.value })}
+                      className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-2xs focus:border-teal-500 focus:ring-1 focus:ring-teal-500 focus:outline-none font-mono"
+                    />
+                  </div>
+                </div>
+
+                {/* Due Date + Amount */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700">Due Date (Bankable Date)</label>
+                    <input
+                      type="date"
+                      required
+                      value={row.dueDate}
+                      onChange={e => updateChequeRow(row.id, { dueDate: e.target.value })}
+                      className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-2xs focus:border-teal-500 focus:ring-1 focus:ring-teal-500 focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700">Amount (LKR) <span className="text-red-500">*</span></label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      required
+                      placeholder="0.00"
+                      value={row.amount}
+                      onChange={e => updateChequeRow(row.id, { amount: e.target.value })}
+                      className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-2xs focus:border-teal-500 focus:ring-1 focus:ring-teal-500 focus:outline-none font-semibold text-gray-800"
+                    />
+                  </div>
+                </div>
+
+                {/* Shop / Customer + Remarks */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700">Shop (Optional)</label>
+                    <ShopAutocomplete
+                      value={row.shop}
+                      onChange={val => updateChequeRow(row.id, { shop: val })}
+                      placeholder="Type or select shop..."
+                      className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-2xs focus:border-teal-500 focus:ring-1 focus:ring-teal-500 focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700">Remarks / Invoice no (Optional)</label>
+                    <textarea
+                      rows={1}
+                      placeholder="Any special terms or notes..."
+                      value={row.remarks}
+                      onChange={e => updateChequeRow(row.id, { remarks: e.target.value })}
+                      className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-2xs focus:border-teal-500 focus:ring-1 focus:ring-teal-500 focus:outline-none"
+                    />
+                  </div>
+                </div>
               </div>
+            ))}
 
-              <div>
-                <label className="block text-xs font-medium text-gray-700">Cheque Number <span className="text-red-500">*</span></label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. 450123"
-                  value={chequeForm.chequeNumber}
-                  onChange={e => setChequeForm(prev => ({ ...prev, chequeNumber: e.target.value }))}
-                  className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-2xs focus:border-teal-500 focus:ring-1 focus:ring-teal-500 focus:outline-none font-mono"
-                />
-              </div>
-            </div>
+            <button
+              id="btn-add-another-cheque"
+              type="button"
+              onClick={addChequeRow}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-teal-400 px-4 py-2 text-sm font-semibold text-teal-700 hover:bg-teal-50 transition-colors cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              Add another cheque
+            </button>
 
-            {/* Row 3: Due Date + Amount */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-xs font-medium text-gray-700">Due Date (Bankable Date)</label>
-                <input
-                  type="date"
-                  required
-                  value={chequeForm.dueDate}
-                  onChange={e => setChequeForm(prev => ({ ...prev, dueDate: e.target.value }))}
-                  className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-2xs focus:border-teal-500 focus:ring-1 focus:ring-teal-500 focus:outline-none"
-                />
-              </div>
+            {chequeError && (
+              <p role="alert" className="flex items-center gap-1.5 text-xs font-medium text-red-600">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                {chequeError}
+              </p>
+            )}
 
-              <div>
-                <label className="block text-xs font-medium text-gray-700">Amount (LKR) <span className="text-red-500">*</span></label>
-                <input
-                  type="number"
-                  step="0.01"
-                  required
-                  placeholder="0.00"
-                  value={chequeForm.amount}
-                  onChange={e => setChequeForm(prev => ({ ...prev, amount: e.target.value }))}
-                  className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-2xs focus:border-teal-500 focus:ring-1 focus:ring-teal-500 focus:outline-none font-semibold text-gray-800"
-                />
-              </div>
-            </div>
-
-            {/* Row 4: Shop / Customer + Remarks */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-xs font-medium text-gray-700">Shop (Optional)</label>
-                <ShopAutocomplete
-                  value={chequeForm.shop}
-                  onChange={val => setChequeForm(prev => ({ ...prev, shop: val }))}
-                  placeholder="Type or select shop..."
-                  className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-2xs focus:border-teal-500 focus:ring-1 focus:ring-teal-500 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-gray-700">Remarks / Invoice no (Optional)</label>
-                <textarea
-                  rows={1}
-                  placeholder="Any special terms or notes..."
-                  value={chequeForm.remarks}
-                  onChange={e => setChequeForm(prev => ({ ...prev, remarks: e.target.value }))}
-                  className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-2xs focus:border-teal-500 focus:ring-1 focus:ring-teal-500 focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between pt-2">
-
+            <div className="flex items-center justify-between gap-3 pt-2">
               <button
                 id="btn-add-cheque-submit"
                 type="submit"
                 disabled={isSubmittingCheque}
                 className="flex items-center space-x-1.5 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 disabled:opacity-50 transition-all cursor-pointer"
               >
-                {chequeSuccess ? (
+                {chequeSuccessCount > 0 ? (
                   <>
                     <Check className="h-4 w-4" />
-                    <span>Added Successfully!</span>
+                    <span>{chequeSuccessCount > 1 ? `${chequeSuccessCount} Cheques Added!` : 'Added Successfully!'}</span>
                   </>
                 ) : (
                   <>
                     <Send className="h-4 w-4" />
-                    <span>{isSubmittingCheque ? 'Saving...' : 'Add Cheque'}</span>
+                    <span>{isSubmittingCheque ? 'Saving...' : chequeRows.length > 1 ? `Save ${chequeRows.length} Cheques` : 'Add Cheque'}</span>
                   </>
                 )}
               </button>
+              {chequeRows.length > 1 && (
+                <span className="text-xs text-gray-500">
+                  Total: <b className="font-mono text-gray-800">{formatLKR(chequeTotal)}</b>
+                </span>
+              )}
             </div>
+            </fieldset>
           </form>
         </div>
 

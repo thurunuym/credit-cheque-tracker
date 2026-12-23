@@ -67,6 +67,21 @@ export default function App() {
     return result;
   };
 
+  // Saves cheques one by one and refreshes once. Returns the indexes that failed to save.
+  const handleAddCheques = async (chequesData: Omit<Cheque, 'id' | 'createdAt'>[]) => {
+    const failed: number[] = [];
+    for (let i = 0; i < chequesData.length; i++) {
+      try {
+        await addCheque(chequesData[i]);
+      } catch (err) {
+        console.error('Error adding cheque:', err);
+        failed.push(i);
+      }
+    }
+    await loadData(); // refresh state
+    return failed;
+  };
+
   const handleUpdateCheque = async (id: string, updates: Partial<Cheque>) => {
     const result = await updateCheque(id, updates);
     await loadData(); // refresh state
@@ -148,6 +163,7 @@ export default function App() {
                 invoices={invoices}
                 shops={shops}
                 onAddCheque={handleAddCheque}
+                onAddCheques={handleAddCheques}
                 onAddCreditInvoice={handleAddCreditInvoice}
                 onRecordPayment={handleRecordPayment}
               />

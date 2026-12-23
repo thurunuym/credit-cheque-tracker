@@ -5,6 +5,7 @@ import multer from 'multer';
 import { GoogleGenAI } from '@google/genai';
 
 import { dbManager } from './server_db.js';
+import { readImageWithGemini, ScanError } from './server_scan.js';
 
 // Multer — in-memory storage for cheque image uploads
 const upload = multer({
@@ -67,34 +68,7 @@ Return ONLY a valid JSON array (no markdown, no explanation). Each element must 
 If a field cannot be read clearly, use null for that field.
 Example output: [{"chequeNumber":"001234","amount":50000,"bank":"Commercial Bank","dueDate":"2026-09-15"}]`;
 
-    const result = await ai.models.generateContent({
-      model: 'gemini-3.6-flash',
-      contents: [
-        {
-          role: 'user',
-          parts: [
-            { inlineData: { mimeType, data: base64Image } },
-            { text: prompt },
-          ],
-        },
-      ],
-    }).catch(() => 
-      // Fallback model if primary preview model changes
-      ai.models.generateContent({
-        model: 'gemini-flash-latest',
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              { inlineData: { mimeType, data: base64Image } },
-              { text: prompt },
-            ],
-          },
-        ],
-      })
-    );
-
-    const rawText = result.text ?? '';
+    const rawText = await readImageWithGemini(ai, { mimeType, data: base64Image }, prompt);
     // Strip markdown code fences if Gemini wraps the JSON
     const jsonText = rawText.replace(/```(?:json)?\s*/gi, '').replace(/```/g, '').trim();
 
@@ -112,6 +86,10 @@ Example output: [{"chequeNumber":"001234","amount":50000,"bank":"Commercial Bank
 
     res.json({ cheques });
   } catch (err: any) {
+    if (err instanceof ScanError) {
+      res.status(err.status).json({ error: err.message });
+      return;
+    }
     console.error('Cheque scan error:', err);
     res.status(500).json({ error: err.message ?? 'Scan failed' });
   }

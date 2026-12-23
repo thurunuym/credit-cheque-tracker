@@ -15,7 +15,6 @@ interface ChequeScannerProps {
 interface EditableCheque extends ScannedCheque {
   _id: string; // local key for list management
   shop: string;
-  receivedDate: string;
   remarks: string;
 }
 
@@ -30,17 +29,25 @@ export default function ChequeScanner({ onAddCheque, onClose }: ChequeScannerPro
   const [scanState, setScanState] = useState<ScanState>('idle');
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [cheques, setCheques] = useState<EditableCheque[]>([]);
+  // Shared by the whole scanned set; kept when scanning another photo
+  const [receivedDate, setReceivedDate] = useState(todayStr);
+  // Photo whose scan failed, so it can be retried without choosing it again
+  const [failedFile, setFailedFile] = useState<File | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [addedCount, setAddedCount] = useState(0);
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     // Show preview
-    const url = URL.createObjectURL(file);
-    setPreviewUrl(url);
+    setPreviewUrl(URL.createObjectURL(file));
+    scanFile(file);
+  };
+
+  const scanFile = async (file: File) => {
     setScanState('scanning');
+    setFailedFile(null);
     setErrorMsg('');
     setCheques([]);
 
@@ -52,19 +59,18 @@ export default function ChequeScanner({ onAddCheque, onClose }: ChequeScannerPro
         return;
       }
 
-      const today = todayStr();
       setCheques(
         scanned.map((c, i) => ({
           ...c,
           _id: `scan-${Date.now()}-${i}`,
           shop: '',
-          receivedDate: today,
           remarks: '',
         }))
       );
       setScanState('review');
     } catch (err: any) {
       setErrorMsg(err.message ?? 'Scan failed. Please try again.');
+      setFailedFile(file);
       setScanState('error');
     }
   };
@@ -81,7 +87,7 @@ export default function ChequeScanner({ onAddCheque, onClose }: ChequeScannerPro
 
   const handleSubmitAll = async () => {
     const validCheques = cheques.filter(c => c.bank && c.chequeNumber && c.amount && c.dueDate);
-    if (validCheques.length === 0) return;
+    if (validCheques.length === 0 || !receivedDate) return;
 
     setScanState('submitting');
     try {
@@ -92,7 +98,7 @@ export default function ChequeScanner({ onAddCheque, onClose }: ChequeScannerPro
             bank: c.bank!,
             chequeNumber: c.chequeNumber!,
             amount: Number(c.amount),
-            receivedDate: c.receivedDate,
+            receivedDate,
             dueDate: c.dueDate!,
             status: 'PENDING',
             remarks: c.remarks || '',
@@ -112,6 +118,7 @@ export default function ChequeScanner({ onAddCheque, onClose }: ChequeScannerPro
     setPreviewUrl(null);
     setCheques([]);
     setErrorMsg('');
+    setFailedFile(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -194,6 +201,14 @@ export default function ChequeScanner({ onAddCheque, onClose }: ChequeScannerPro
                   <p className="text-xs text-red-600 mt-0.5">{errorMsg}</p>
                 </div>
               </div>
+              {failedFile && (
+                <button
+                  onClick={() => scanFile(failedFile)}
+                  className="w-full py-2.5 rounded-xl bg-teal-600 text-white text-sm font-semibold hover:bg-teal-700 transition-colors cursor-pointer"
+                >
+                  Try again with this photo
+                </button>
+              )}
               <button
                 onClick={handleRetry}
                 className="w-full py-2.5 rounded-xl border-2 border-teal-300 text-teal-700 text-sm font-semibold hover:bg-teal-50 transition-colors cursor-pointer"
@@ -243,6 +258,21 @@ export default function ChequeScanner({ onAddCheque, onClose }: ChequeScannerPro
                   </div>
                 </div>
               )}
+
+              {/* Received Date — shared by every scanned cheque */}
+              <div>
+                <label htmlFor="scan-received-date" className="block text-xs font-medium text-gray-700">
+                  Received Date{cheques.length > 1 && ' (applies to all cheques)'} <span className="text-red-500">*</span>
+                </label>
+                <input
+                  id="scan-received-date"
+                  type="date"
+                  value={receivedDate}
+                  disabled={scanState === 'submitting'}
+                  onChange={e => setReceivedDate(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-xs focus:border-teal-500 focus:ring-1 focus:ring-teal-500 focus:outline-none"
+                />
+              </div>
 
               {/* Cheque cards */}
               <div className="space-y-4 max-h-[50vh] overflow-y-auto pr-1">
@@ -333,19 +363,8 @@ export default function ChequeScanner({ onAddCheque, onClose }: ChequeScannerPro
                         />
                       </div>
 
-                      {/* Received Date */}
+                      {/* Remarks */}
                       <div>
-                        <label className="block text-xs font-medium text-gray-600 mb-1">Received Date</label>
-                        <input
-                          type="date"
-                          value={c.receivedDate}
-                          onChange={e => updateCheque(c._id, 'receivedDate', e.target.value)}
-                          className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-xs focus:border-teal-500 focus:ring-1 focus:ring-teal-500 focus:outline-none"
-                        />
-                      </div>
-
-                      {/* Remarks - full width */}
-                      <div className="sm:col-span-2">
                         <label className="block text-xs font-medium text-gray-600 mb-1">
                           Remarks / Invoice No
                         </label>
@@ -373,7 +392,7 @@ export default function ChequeScanner({ onAddCheque, onClose }: ChequeScannerPro
                 </button>
                 <button
                   onClick={handleSubmitAll}
-                  disabled={scanState === 'submitting' || validCount === 0}
+                  disabled={scanState === 'submitting' || validCount === 0 || !receivedDate}
                   className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-teal-600 text-white text-sm font-bold hover:bg-teal-700 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-md"
                 >
                   {scanState === 'submitting' ? (
